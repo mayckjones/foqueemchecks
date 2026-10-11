@@ -903,6 +903,48 @@ body {
     overflow: hidden;
 }
 
+.inbox-panel[hidden] {
+    display: none;
+}
+
+.inbox-toggle[aria-expanded="true"] {
+    color: var(--primary);
+    border-color: var(--primary);
+    background: var(--primary-light);
+}
+
+.inbox-close-btn {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.inbox-close-btn:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+}
+
+@media (min-width: 1281px) {
+    .main.inbox-collapsed .blocks-panel {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 901px) and (max-width: 1280px) {
+    .main.inbox-collapsed .blocks-panel {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
 .inbox-header {
     padding: 16px;
     border-bottom: 1px solid var(--border-light);
@@ -2943,6 +2985,12 @@ textarea:focus-visible {
         touch-action: manipulation;
     }
 
+    .inbox-close-btn {
+        width: 44px;
+        height: 44px;
+        touch-action: manipulation;
+    }
+
     .inbox-tools-row {
         margin-top: 9px;
     }
@@ -3104,5 +3152,15 @@ textarea:focus-visible {
     .pdf-modal-box,
     .trash-modal-box {
         will-change: transform, opacity;
+    }
+}
+
+@media (max-width: 360px) {
+    .focus-brand-logo .focus-theme-logo {
+        width: clamp(90px, 29vw, 104px);
+    }
+
+    .header-actions {
+        gap: 4px;
     }
 }

@@ -2501,6 +2501,27 @@ function clearAllDragOver() {
 // INBOX DRAG/DROP
 // ===========================
 const inboxPanel = document.getElementById('inbox-panel');
+const btnToggleInbox = document.getElementById('btn-toggle-inbox');
+
+function setInboxOpen(open) {
+    inboxPanel.hidden = !open;
+    document.getElementById('main').classList.toggle('inbox-collapsed', !open);
+    btnToggleInbox.setAttribute('aria-expanded', String(open));
+    const label = open ? 'Fechar Inbox' : 'Abrir Inbox';
+    btnToggleInbox.setAttribute('aria-label', label);
+    btnToggleInbox.title = label;
+    document.getElementById('inbox-toggle-label').textContent = label;
+    if (open) {
+        inboxInput.focus();
+        autoResizeTextArea(inboxInput);
+    } else {
+        clearAllDragOver();
+        btnToggleInbox.focus();
+    }
+}
+
+btnToggleInbox.addEventListener('click', () => setInboxOpen(inboxPanel.hidden));
+document.getElementById('btn-close-inbox').addEventListener('click', () => setInboxOpen(false));
 
 // Mantém a roda do mouse disponível durante o arraste de um bloco.
 document.addEventListener('wheel', scrollBlocksWhileDragging, { passive: false });
@@ -3428,7 +3449,6 @@ async function init() {
         if (!document.hidden) runRecurrenceActivation();
     });
     window.addEventListener('focus', runRecurrenceActivation);
-    inboxInput.focus();
 }
 
 init();

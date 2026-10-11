@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <link rel="stylesheet" href="assets/css/organizer.css?v=20260926-task-management">
+    <link rel="stylesheet" href="assets/css/organizer.css?v=20261011-inbox-toggle">
 </head>
 <body>
 
@@ -29,6 +29,10 @@
             </div>
         </div>
         <div class="header-actions">
+            <button class="header-btn inbox-toggle" id="btn-toggle-inbox" type="button" title="Abrir Inbox" aria-label="Abrir Inbox" aria-controls="inbox-panel" aria-expanded="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg>
+                <span id="inbox-toggle-label">Abrir Inbox</span>
+            </button>
             <a href="index.html?mode=focus" class="header-btn" id="btn-back-focus" title="Voltar ao Modo Foco">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
                 <span>Modo Foco</span>
@@ -82,19 +86,22 @@
     </div>
 
     <!-- MAIN LAYOUT -->
-    <main class="main" id="main">
+    <main class="main inbox-collapsed" id="main">
         <!-- BLOCKS PANEL (LEFT) -->
         <div class="blocks-panel" id="blocks-panel">
             <!-- Blocks are rendered by JS -->
         </div>
 
         <!-- INBOX PANEL (RIGHT) -->
-        <div class="inbox-panel" id="inbox-panel">
+        <div class="inbox-panel" id="inbox-panel" hidden>
             <div class="inbox-header">
                 <div class="inbox-title">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg>
                     Inbox
                     <span class="block-count" id="inbox-count">0</span>
+                    <button class="inbox-close-btn" id="btn-close-inbox" type="button" title="Fechar Inbox" aria-label="Fechar Inbox">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"></path></svg>
+                    </button>
                 </div>
                 <div class="inbox-subtitle">Adicione tarefas e arraste para os blocos</div>
             </div>
@@ -273,6 +280,6 @@
     <script src="assets/js/supabase-config.js"></script>
     <script src="assets/js/supabase-sync.js"></script>
     <script src="assets/js/recurrence.js?v=20260926-task-management"></script>
-    <script src="assets/js/organizer.js?v=20260926-task-management"></script>
+    <script src="assets/js/organizer.js?v=20261011-inbox-toggle"></script>
 </body>
 </html>
