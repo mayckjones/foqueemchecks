@@ -56,6 +56,9 @@ let state = {
     hiddenBlockIds: [],
     // Ordem das séries repetitivas "em sequência" (seriesId). Posição = índice + 1.
     recurrenceSequence: [],
+    // Pastas que agrupam os blocos ({ id, name, goal }). "Meu dia" aparece em todas.
+    folders: [],
+    activeFolderId: null,
 };
 
 const DEFAULT_FILTER_ORDER = ['all', 'important', 'atrasadas', 'hoje', 'amanha', 'weekdays', 'futuras'];
@@ -859,6 +862,8 @@ async function loadState() {
                     state.collapsedCompletedSections = localState.collapsedCompletedSections || [];
                     state.hiddenBlockIds = localState.hiddenBlockIds || [];
                     state.recurrenceSequence = localState.recurrenceSequence || [];
+                    state.folders = localState.folders || [];
+                    state.activeFolderId = localState.activeFolderId || null;
                     normalizeFilterOrders(localState);
                     normalizeOrganizerTaskImportance();
                     window.FocusCloud?.showStatus(
@@ -880,6 +885,8 @@ async function loadState() {
                 state.collapsedCompletedSections = cloudState.collapsedCompletedSections || [];
                 state.hiddenBlockIds = cloudState.hiddenBlockIds || [];
                 state.recurrenceSequence = cloudState.recurrenceSequence || [];
+                state.folders = cloudState.folders || [];
+                state.activeFolderId = cloudState.activeFolderId || null;
                 normalizeFilterOrders(cloudState);
                 const normalized = normalizeOrganizerTaskImportance();
                 window.FocusCloud.writeLocalState(STORAGE_KEY, state, {
@@ -905,6 +912,8 @@ async function loadState() {
         state.collapsedCompletedSections = localState.collapsedCompletedSections || [];
         state.hiddenBlockIds = localState.hiddenBlockIds || [];
         state.recurrenceSequence = localState.recurrenceSequence || [];
+        state.folders = localState.folders || [];
+        state.activeFolderId = localState.activeFolderId || null;
         normalizeFilterOrders(localState);
         normalizeOrganizerTaskImportance();
         return true;
@@ -2283,7 +2292,7 @@ function renderHiddenBlocksControl() {
     const menu = document.getElementById('hidden-blocks-menu');
     if (!control || !label || !menu) return;
 
-    const hiddenBlocks = state.blocks.filter(isBlockHidden);
+    const hiddenBlocks = state.blocks.filter(block => isBlockHidden(block) && isBlockInActiveFolder(block));
     control.hidden = hiddenBlocks.length === 0;
     label.textContent = `Blocos ocultos (${hiddenBlocks.length})`;
     menu.replaceChildren();
@@ -2324,6 +2333,461 @@ function renderHiddenBlocksControl() {
     }
 }
 
+// ===========================
+// PASTAS
+// ===========================
+const FOLDER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>';
+const FOLDER_MOVE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><path d="M10 13h6"></path><path d="M14 10.5 16.5 13 14 15.5"></path></svg>';
+const PENCIL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
+const FOLDER_NAME_MAX = 40;
+const FOLDER_GOAL_MAX = 200;
+
+function getFolderById(folderId) {
+    return state.folders.find(folder => folder.id === folderId) || null;
+}
+
+function getActiveFolder() {
+    return getFolderById(state.activeFolderId) || state.folders[0] || null;
+}
+
+function isBlockInActiveFolder(block) {
+    return Boolean(block && (isMyDayBlock(block) || block.folderId === state.activeFolderId));
+}
+
+function isBlockShown(block) {
+    return !isBlockHidden(block) && isBlockInActiveFolder(block);
+}
+
+function getFolderBlocks(folderId) {
+    return state.blocks.filter(block => !isMyDayBlock(block) && block.folderId === folderId);
+}
+
+// Garante ao menos uma pasta e que todo bloco (exceto "Meu dia") pertença a uma pasta válida.
+function ensureFolders() {
+    let changed = false;
+    if (!Array.isArray(state.folders)) { state.folders = []; changed = true; }
+    const validFolders = state.folders.filter(folder => folder && typeof folder.id === 'string' && folder.id);
+    if (validFolders.length !== state.folders.length) { state.folders = validFolders; changed = true; }
+    state.folders.forEach(folder => {
+        const name = String(folder.name || '').trim().slice(0, FOLDER_NAME_MAX) || 'Sem nome';
+        const goal = String(folder.goal || '').trim().slice(0, FOLDER_GOAL_MAX);
+        if (folder.name !== name) { folder.name = name; changed = true; }
+        if (folder.goal !== goal) { folder.goal = goal; changed = true; }
+    });
+    if (state.folders.length === 0) {
+        state.folders.push({ id: genId(), name: 'Geral', goal: '' });
+        changed = true;
+    }
+    const folderIds = new Set(state.folders.map(folder => folder.id));
+    state.blocks.forEach(block => {
+        if (isMyDayBlock(block)) {
+            if ('folderId' in block) { delete block.folderId; changed = true; }
+        } else if (!folderIds.has(block.folderId)) {
+            block.folderId = state.folders[0].id;
+            changed = true;
+        }
+    });
+    if (!folderIds.has(state.activeFolderId)) {
+        state.activeFolderId = state.folders[0].id;
+        changed = true;
+    }
+    return changed;
+}
+
+function applyBlockVisibility() {
+    document.querySelectorAll('.block-card').forEach(card => {
+        const block = state.blocks.find(item => item.id === card.dataset.blockId);
+        card.hidden = !block || !isBlockShown(block);
+    });
+    renderHiddenBlocksControl();
+}
+
+function switchFolder(folderId) {
+    if (!getFolderById(folderId) || folderId === state.activeFolderId) return;
+    closeHiddenBlocksMenu();
+    state.activeFolderId = folderId;
+    saveState();
+    applyBlockVisibility();
+    if (!prefersReducedMotion()) {
+        document.querySelectorAll('.block-card:not([hidden]):not(.my-day-block)').forEach(card => {
+            card.classList.add('block-entering');
+            card.addEventListener('animationend', () => card.classList.remove('block-entering'), { once: true });
+        });
+    }
+    renderFolderBar();
+    document.getElementById('blocks-panel')?.scrollTo({ top: 0 });
+}
+
+function renderFolderBar() {
+    const tabsEl = document.getElementById('folder-tabs');
+    const goalEl = document.getElementById('folder-goal');
+    if (!tabsEl || !goalEl) return;
+    tabsEl.replaceChildren();
+
+    state.folders.forEach(folder => {
+        const isActive = folder.id === state.activeFolderId;
+        const tab = document.createElement('div');
+        tab.className = 'folder-tab' + (isActive ? ' active' : '');
+
+        const selectBtn = document.createElement('button');
+        selectBtn.type = 'button';
+        selectBtn.className = 'folder-tab-select';
+        selectBtn.setAttribute('role', 'tab');
+        selectBtn.setAttribute('aria-selected', String(isActive));
+        selectBtn.title = folder.goal ? `${folder.name} — ${folder.goal}` : folder.name;
+        const name = document.createElement('span');
+        name.className = 'folder-tab-name';
+        name.textContent = folder.name;
+        const count = document.createElement('span');
+        count.className = 'folder-tab-count';
+        count.textContent = getFolderBlocks(folder.id).length;
+        selectBtn.insertAdjacentHTML('afterbegin', FOLDER_ICON);
+        selectBtn.append(name, count);
+        selectBtn.addEventListener('click', () => switchFolder(folder.id));
+        tab.appendChild(selectBtn);
+
+        if (isActive) {
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'folder-tab-edit';
+            editBtn.title = 'Editar pasta';
+            editBtn.setAttribute('aria-label', `Editar a pasta ${folder.name}`);
+            editBtn.innerHTML = PENCIL_ICON;
+            editBtn.addEventListener('click', () => openFolderDialog(folder));
+            tab.appendChild(editBtn);
+        }
+        tabsEl.appendChild(tab);
+    });
+
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'folder-add-btn';
+    addBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>Nova pasta</span>';
+    addBtn.addEventListener('click', () => openFolderDialog(null));
+    tabsEl.appendChild(addBtn);
+
+    const activeFolder = getActiveFolder();
+    goalEl.replaceChildren();
+    if (activeFolder?.goal) {
+        const label = document.createElement('strong');
+        label.textContent = 'Objetivo: ';
+        goalEl.append(label, activeFolder.goal);
+        goalEl.hidden = false;
+    } else {
+        goalEl.hidden = true;
+    }
+}
+
+function initFolderBar() {
+    renderFolderBar();
+}
+
+function createFolder(name, goal) {
+    const folder = { id: genId(), name, goal };
+    state.folders.push(folder);
+    saveState();
+    switchFolder(folder.id);
+    showToast(`Pasta “${name}” criada.`);
+}
+
+function updateFolder(folder, name, goal) {
+    folder.name = name;
+    folder.goal = goal;
+    saveState();
+    renderFolderBar();
+}
+
+function deleteFolder(folderId, targetFolderId) {
+    const folder = getFolderById(folderId);
+    const target = getFolderById(targetFolderId);
+    if (!folder || state.folders.length <= 1) return;
+    const blocks = getFolderBlocks(folderId);
+    if (blocks.length > 0 && (!target || target.id === folderId)) return;
+    blocks.forEach(block => { block.folderId = target.id; });
+    state.folders = state.folders.filter(item => item.id !== folderId);
+    if (state.activeFolderId === folderId) state.activeFolderId = (target || state.folders[0]).id;
+    saveState();
+    applyBlockVisibility();
+    renderFolderBar();
+    showToast(blocks.length > 0
+        ? `Pasta “${folder.name}” excluída. ${blocks.length} bloco(s) movido(s) para “${target.name}”.`
+        : `Pasta “${folder.name}” excluída.`);
+}
+
+function moveBlockToFolder(blockId, folderId) {
+    const block = state.blocks.find(item => item.id === blockId);
+    const folder = getFolderById(folderId);
+    if (!block || !folder || isMyDayBlock(block) || block.folderId === folderId) return;
+    const card = document.querySelector(`.block-card[data-block-id="${blockId}"]`);
+    const positions = captureLayout('.block-card:not([hidden])');
+    block.folderId = folderId;
+    saveState();
+    const finish = () => {
+        applyBlockVisibility();
+        animateLayoutFrom(positions);
+        renderFolderBar();
+    };
+    if (card && !card.hidden && !prefersReducedMotion()) {
+        card.classList.add('block-removing');
+        window.setTimeout(() => { card.classList.remove('block-removing'); finish(); }, 190);
+    } else {
+        finish();
+    }
+    showToast(`Bloco “${block.title}” movido para “${folder.name}”.`);
+}
+
+function closeFolderMoveMenu() {
+    document.querySelectorAll('.folder-move-menu').forEach(menu => menu.closePicker?.() || menu.remove());
+}
+
+function toggleFolderMoveMenu(block, anchor) {
+    const openMenu = document.querySelector('.folder-move-menu');
+    const wasOpenForThisBlock = openMenu?.dataset.blockId === block.id;
+    closeFolderMoveMenu();
+    if (wasOpenForThisBlock) return;
+
+    const menu = document.createElement('div');
+    menu.className = 'folder-move-menu';
+    menu.dataset.blockId = block.id;
+    menu.setAttribute('role', 'menu');
+    const title = document.createElement('div');
+    title.className = 'folder-move-title';
+    title.textContent = 'Mover bloco para';
+    menu.appendChild(title);
+
+    const otherFolders = state.folders.filter(folder => folder.id !== block.folderId);
+    otherFolders.forEach(folder => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'folder-move-item';
+        item.setAttribute('role', 'menuitem');
+        item.insertAdjacentHTML('afterbegin', FOLDER_ICON);
+        const label = document.createElement('span');
+        label.textContent = folder.name;
+        item.appendChild(label);
+        item.addEventListener('click', () => {
+            close();
+            moveBlockToFolder(block.id, folder.id);
+        });
+        menu.appendChild(item);
+    });
+
+    const newItem = document.createElement('button');
+    newItem.type = 'button';
+    newItem.className = 'folder-move-item folder-move-new';
+    newItem.setAttribute('role', 'menuitem');
+    newItem.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>Nova pasta…</span>';
+    newItem.addEventListener('click', () => {
+        close();
+        openFolderDialog(null, { moveBlockId: block.id });
+    });
+    menu.appendChild(newItem);
+
+    document.body.appendChild(menu);
+    const anchorRect = anchor.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    let top = anchorRect.bottom + 4;
+    if (top + menuRect.height > window.innerHeight - 8) top = Math.max(8, anchorRect.top - menuRect.height - 4);
+    const left = Math.min(window.innerWidth - menuRect.width - 8, Math.max(8, anchorRect.right - menuRect.width));
+    menu.style.top = `${top}px`;
+    menu.style.left = `${left}px`;
+
+    const close = () => {
+        menu.remove();
+        document.removeEventListener('click', closeHandler, true);
+        document.removeEventListener('keydown', escapeHandler, true);
+        window.removeEventListener('resize', close);
+        window.removeEventListener('scroll', close, true);
+    };
+    menu.closePicker = () => { close(); return true; };
+    const closeHandler = event => {
+        if (!menu.contains(event.target) && !anchor.contains(event.target)) close();
+    };
+    const escapeHandler = event => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            close();
+            anchor.focus();
+        }
+    };
+    window.setTimeout(() => {
+        document.addEventListener('click', closeHandler, true);
+        document.addEventListener('keydown', escapeHandler, true);
+        window.addEventListener('resize', close);
+        window.addEventListener('scroll', close, true);
+    }, 10);
+    menu.querySelector('.folder-move-item')?.focus({ preventScroll: true });
+}
+
+// Janela para criar, editar e excluir pastas.
+function openFolderDialog(folder, options = {}) {
+    document.getElementById('folder-dialog-overlay')?.remove();
+    const isEdit = Boolean(folder);
+
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay open folder-dialog-overlay';
+    overlay.id = 'folder-dialog-overlay';
+    const box = document.createElement('form');
+    box.className = 'modal-box folder-dialog';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-labelledby', 'folder-dialog-title');
+    box.noValidate = true;
+    overlay.appendChild(box);
+
+    const close = () => {
+        overlay.remove();
+        document.removeEventListener('keydown', escapeHandler, true);
+    };
+    const escapeHandler = event => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+        }
+    };
+
+    const renderForm = () => {
+        box.replaceChildren();
+        const title = document.createElement('div');
+        title.className = 'modal-title';
+        title.id = 'folder-dialog-title';
+        title.textContent = isEdit ? 'Editar pasta' : 'Nova pasta';
+
+        const nameField = document.createElement('label');
+        nameField.className = 'folder-field';
+        const nameLabel = document.createElement('span');
+        nameLabel.textContent = 'Nome';
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.maxLength = FOLDER_NAME_MAX;
+        nameInput.placeholder = 'Ex.: Trabalho, Pessoal, Estudos';
+        nameInput.value = folder?.name || '';
+        nameInput.required = true;
+        nameField.append(nameLabel, nameInput);
+
+        const goalField = document.createElement('label');
+        goalField.className = 'folder-field';
+        const goalLabel = document.createElement('span');
+        goalLabel.textContent = 'Objetivo';
+        const goalInput = document.createElement('textarea');
+        goalInput.rows = 3;
+        goalInput.maxLength = FOLDER_GOAL_MAX;
+        goalInput.placeholder = 'Para que serve esta pasta? (opcional)';
+        goalInput.value = folder?.goal || '';
+        goalField.append(goalLabel, goalInput);
+
+        const error = document.createElement('div');
+        error.className = 'folder-field-error';
+        error.hidden = true;
+        error.textContent = 'Dê um nome para a pasta.';
+
+        const actions = document.createElement('div');
+        actions.className = 'modal-actions folder-dialog-actions';
+        if (isEdit) {
+            const deleteBtn = document.createElement('button');
+            deleteBtn.type = 'button';
+            deleteBtn.className = 'modal-btn folder-delete-btn';
+            deleteBtn.textContent = 'Excluir pasta';
+            if (state.folders.length <= 1) {
+                deleteBtn.disabled = true;
+                deleteBtn.title = 'É preciso ter pelo menos uma pasta.';
+            }
+            deleteBtn.addEventListener('click', renderDeleteConfirm);
+            actions.appendChild(deleteBtn);
+        }
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'modal-btn';
+        cancelBtn.textContent = 'Cancelar';
+        cancelBtn.addEventListener('click', close);
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'submit';
+        saveBtn.className = 'modal-btn primary';
+        saveBtn.textContent = isEdit ? 'Salvar' : 'Criar pasta';
+        actions.append(cancelBtn, saveBtn);
+
+        box.append(title, nameField, goalField, error, actions);
+        box.onsubmit = event => {
+            event.preventDefault();
+            const name = nameInput.value.trim().slice(0, FOLDER_NAME_MAX);
+            const goal = goalInput.value.trim().slice(0, FOLDER_GOAL_MAX);
+            if (!name) {
+                error.hidden = false;
+                nameInput.focus();
+                return;
+            }
+            close();
+            if (isEdit) {
+                updateFolder(folder, name, goal);
+                return;
+            }
+            createFolder(name, goal);
+            if (options.moveBlockId) moveBlockToFolder(options.moveBlockId, state.activeFolderId);
+        };
+        nameInput.addEventListener('input', () => { error.hidden = true; });
+        window.requestAnimationFrame(() => nameInput.focus());
+    };
+
+    const renderDeleteConfirm = () => {
+        const blocks = getFolderBlocks(folder.id);
+        const otherFolders = state.folders.filter(item => item.id !== folder.id);
+        box.replaceChildren();
+        const title = document.createElement('div');
+        title.className = 'modal-title';
+        title.id = 'folder-dialog-title';
+        title.textContent = `Excluir a pasta “${folder.name}”?`;
+        const text = document.createElement('div');
+        text.className = 'modal-text';
+        let targetSelect = null;
+        if (blocks.length > 0) {
+            text.textContent = `Ela tem ${blocks.length} bloco(s). Para não perder nada, eles serão movidos para outra pasta.`;
+            const field = document.createElement('label');
+            field.className = 'folder-field';
+            const label = document.createElement('span');
+            label.textContent = 'Mover os blocos para';
+            targetSelect = document.createElement('select');
+            otherFolders.forEach(item => {
+                const option = document.createElement('option');
+                option.value = item.id;
+                option.textContent = item.name;
+                targetSelect.appendChild(option);
+            });
+            field.append(label, targetSelect);
+            box.append(title, text, field);
+        } else {
+            text.textContent = 'A pasta está vazia e será excluída.';
+            box.append(title, text);
+        }
+        const actions = document.createElement('div');
+        actions.className = 'modal-actions';
+        const backBtn = document.createElement('button');
+        backBtn.type = 'button';
+        backBtn.className = 'modal-btn';
+        backBtn.textContent = 'Voltar';
+        backBtn.addEventListener('click', renderForm);
+        const confirmBtn = document.createElement('button');
+        confirmBtn.type = 'submit';
+        confirmBtn.className = 'modal-btn danger';
+        confirmBtn.textContent = 'Excluir pasta';
+        actions.append(backBtn, confirmBtn);
+        box.appendChild(actions);
+        box.onsubmit = event => {
+            event.preventDefault();
+            close();
+            deleteFolder(folder.id, targetSelect ? targetSelect.value : otherFolders[0]?.id);
+        };
+        window.requestAnimationFrame(() => (targetSelect || backBtn).focus());
+    };
+
+    overlay.addEventListener('click', event => {
+        if (event.target === overlay) close();
+    });
+    document.addEventListener('keydown', escapeHandler, true);
+    renderForm();
+    document.body.appendChild(overlay);
+}
+
 function minimizeBlock(blockId) {
     const block = state.blocks.find(item => item.id === blockId);
     const card = document.querySelector(`.block-card[data-block-id="${blockId}"]`);
@@ -2359,10 +2823,13 @@ function restoreBlock(blockId) {
 
 function restoreAllBlocks() {
     const positions = captureLayout('.block-card:not([hidden])');
-    state.hiddenBlockIds = [];
-    document.querySelectorAll('.block-card[hidden]').forEach(card => { card.hidden = false; });
+    // Só os blocos da pasta aberta (e o "Meu dia") voltam; os ocultos de outras pastas continuam ocultos.
+    state.hiddenBlockIds = state.hiddenBlockIds.filter(id => {
+        const block = state.blocks.find(item => item.id === id);
+        return block && !isBlockInActiveFolder(block);
+    });
+    applyBlockVisibility();
     saveState();
-    renderHiddenBlocksControl();
     animateLayoutFrom(positions);
     showToast('Todos os blocos voltaram para a tela.');
 }
@@ -2401,7 +2868,7 @@ function renderBlock(block, options = {}) {
     card.classList.toggle('my-day-block', isMyDayBlock(block));
     card.classList.toggle('block-locked', block.locked === true);
     card.dataset.blockId = block.id;
-    card.hidden = isBlockHidden(block);
+    card.hidden = !isBlockShown(block);
     // O arraste por ponteiro mantém a roda do mouse disponível durante a ação.
     card.draggable = false;
     card.style.borderTopColor = colors.dot;
@@ -2587,8 +3054,21 @@ function renderBlock(block, options = {}) {
     deleteBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
     deleteBtn.addEventListener('click', () => deleteBlock(block.id));
 
+    const moveFolderBtn = document.createElement('button');
+    moveFolderBtn.className = 'block-action-btn block-move-folder-btn';
+    moveFolderBtn.type = 'button';
+    moveFolderBtn.title = 'Mover para outra pasta';
+    moveFolderBtn.setAttribute('aria-label', `Mover o bloco ${block.title} para outra pasta`);
+    moveFolderBtn.setAttribute('aria-haspopup', 'menu');
+    moveFolderBtn.innerHTML = FOLDER_MOVE_ICON;
+    moveFolderBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleFolderMoveMenu(block, moveFolderBtn);
+    });
+
     actions.appendChild(count);
     if (!isMyDayBlock(block)) actions.appendChild(lockBtn);
+    if (!isMyDayBlock(block)) actions.appendChild(moveFolderBtn);
     actions.appendChild(minimizeBtn);
     actions.appendChild(focusBtn);
     if (!isMyDayBlock(block)) actions.appendChild(deleteBtn);
@@ -2739,6 +3219,7 @@ async function deleteBlock(blockId) {
     state.blocks = state.blocks.filter(b => b.id !== blockId);
     state.hiddenBlockIds = state.hiddenBlockIds.filter(id => id !== blockId);
     saveState();
+    renderFolderBar();
     const blockCard = document.querySelector(`.block-card[data-block-id="${blockId}"]`);
     animateRemoval(blockCard, 'block-removing', () => {
         refreshTaskContainerState({ type: 'inbox', blockId: null }, { animateNew: true });
@@ -2753,12 +3234,14 @@ function addBlock() {
         title: `Bloco ${state.blocks.length + 1}`,
         colorVar: colorVar,
         tasks: [],
+        folderId: state.activeFolderId,
     };
     state.blocks.push(block);
     saveState();
     const blocksPanel = document.getElementById('blocks-panel');
     const addButton = blocksPanel.querySelector('.add-block-card');
     blocksPanel.insertBefore(renderBlock(block, { animateEntry: true }), addButton || null);
+    renderFolderBar();
 }
 
 function focusOnBlock(block) {
@@ -3865,10 +4348,12 @@ async function init() {
         state.blocks = DEFAULT_BLOCKS;
     }
     const myDayEnsured = ensureMyDayBlock();
+    const foldersEnsured = ensureFolders();
     const hiddenBlocksNormalized = normalizeHiddenBlockIds(state);
     const normalizedTasks = normalizeOrganizerTasks();
     const activatedRecurrences = materializeDueRecurrences();
-    if (myDayEnsured || hiddenBlocksNormalized || normalizedTasks || activatedRecurrences > 0) saveState();
+    if (myDayEnsured || foldersEnsured || hiddenBlocksNormalized || normalizedTasks || activatedRecurrences > 0) saveState();
+    initFolderBar();
     normalizeFilterOrders(state);
     restoreCollapsedCompletedSections(state);
     applyFilterOrders();

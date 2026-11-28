@@ -298,6 +298,329 @@ body {
 }
 
 /* ========== FILTER BAR ========== */
+/* ========== FOLDER BAR ========== */
+.folder-bar {
+    position: relative;
+    z-index: 135;
+    padding: 8px 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border-light);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.folder-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    min-width: 0;
+}
+
+.folder-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.folder-tab {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    transition: border-color var(--motion-fast) ease, background-color var(--motion-fast) ease;
+}
+
+.folder-tab:hover {
+    border-color: var(--primary);
+}
+
+.folder-tab.active {
+    border-color: var(--primary);
+    background: var(--primary-light);
+}
+
+.folder-tab-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font: 600 13px var(--font);
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+}
+
+.folder-tab.active .folder-tab-select {
+    color: var(--primary);
+}
+
+.folder-tab-select svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+}
+
+.folder-tab-name {
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.folder-tab-count {
+    min-width: 18px;
+    padding: 1px 6px;
+    border-radius: 9px;
+    background: var(--bg-secondary);
+    color: var(--text-tertiary);
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.folder-tab.active .folder-tab-count {
+    background: var(--surface);
+    color: var(--primary);
+}
+
+.folder-tab-edit {
+    width: 26px;
+    height: 26px;
+    margin-right: 3px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--primary);
+    cursor: pointer;
+}
+
+.folder-tab-edit:hover {
+    background: var(--surface);
+}
+
+.folder-tab-edit svg {
+    width: 13px;
+    height: 13px;
+}
+
+.folder-add-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 6px 10px;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-tertiary);
+    font: 600 12px var(--font);
+    cursor: pointer;
+    transition: color var(--motion-fast) ease, border-color var(--motion-fast) ease;
+}
+
+.folder-add-btn:hover {
+    color: var(--primary);
+    border-color: var(--primary);
+}
+
+.folder-add-btn svg {
+    width: 14px;
+    height: 14px;
+}
+
+.folder-goal {
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.folder-goal strong {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.folder-goal[hidden] {
+    display: none;
+}
+
+/* Mover de pasta é raro: o botão aparece ao passar o mouse, para não apertar o título do bloco. */
+.block-move-folder-btn {
+    display: none;
+}
+
+.block-card:hover .block-move-folder-btn,
+.block-card:focus-within .block-move-folder-btn {
+    display: flex;
+}
+
+@media (hover: none) {
+    .block-move-folder-btn {
+        display: flex;
+    }
+}
+
+.folder-move-menu {
+    position: fixed;
+    z-index: 1500;
+    min-width: 200px;
+    max-width: min(280px, calc(100vw - 16px));
+    max-height: min(320px, calc(100vh - 16px));
+    overflow-y: auto;
+    padding: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-lg);
+}
+
+.folder-move-title {
+    padding: 4px 8px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.folder-move-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 8px;
+    border: none;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--text);
+    font: 500 13px var(--font);
+    text-align: left;
+    cursor: pointer;
+}
+
+.folder-move-item span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.folder-move-item:hover,
+.folder-move-item:focus-visible {
+    background: var(--primary-light);
+    color: var(--primary);
+}
+
+.folder-move-item svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+}
+
+.folder-move-new {
+    margin-top: 4px;
+    border-top: 1px solid var(--border-light);
+    border-radius: 0 0 var(--radius-xs) var(--radius-xs);
+    color: var(--text-secondary);
+}
+
+.folder-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.folder-dialog .modal-title,
+.folder-dialog .modal-text {
+    margin-bottom: 0;
+}
+
+.folder-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.folder-field input,
+.folder-field textarea,
+.folder-field select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--text);
+    font: 400 13px/1.4 var(--font);
+    resize: vertical;
+}
+
+.folder-field input:focus,
+.folder-field textarea:focus,
+.folder-field select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px var(--primary-glow);
+}
+
+.folder-field-error {
+    margin-top: -6px;
+    font-size: 12px;
+    color: var(--block-urgent);
+}
+
+.folder-field-error[hidden] {
+    display: none;
+}
+
+.folder-dialog-actions {
+    margin-top: 4px;
+}
+
+.modal-btn.folder-delete-btn {
+    margin-right: auto;
+    color: var(--block-urgent);
+}
+
+.modal-btn.folder-delete-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.modal-btn.primary {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+}
+
+.modal-btn.primary:hover {
+    filter: brightness(1.08);
+    background: var(--primary);
+}
+
+@media (max-width: 580px) {
+    .folder-bar {
+        padding: 8px 16px;
+    }
+
+    .folder-add-btn span {
+        display: none;
+    }
+}
+
 .filter-bar {
     position: relative;
     z-index: 130;
