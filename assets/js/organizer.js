@@ -38,6 +38,8 @@ const DEFAULT_BLOCKS = [
 const BLOCK_COLORS = ['urgent', 'important', 'canwait', 'quick', 'blue', 'teal', 'pink', 'gray', 'yellow', 'indigo'];
 // Cores livres para marcar tarefas (sem significado fixo). Usam as mesmas variáveis das cores de bloco.
 const TASK_COLORS = ['urgent', 'important', 'yellow', 'canwait', 'teal', 'blue', 'quick', 'pink'];
+// Alvo com flecha: mesmo ícone do botão "Modo Foco" do cabeçalho.
+const FOCUS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="13" r="9"></circle><circle cx="11" cy="13" r="5"></circle><circle cx="11" cy="13" r="1" fill="currentColor"></circle><path d="M11 13l5.5-5.5"></path><path d="M16 8V4.5L19 1.5v3.5h3.5L19.5 8z" fill="currentColor" stroke-width="1.5"></path></svg>';
 const LOCK_ICON_CLOSED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>';
 const LOCK_ICON_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 7.75-1.4"></path></svg>';
 let nextColorIndex = 0;
@@ -2547,7 +2549,8 @@ function renderBlock(block, options = {}) {
     const focusBtn = document.createElement('button');
     focusBtn.className = 'block-action-btn';
     focusBtn.title = 'Focar neste bloco';
-    focusBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
+    focusBtn.setAttribute('aria-label', `Focar no bloco ${block.title}`);
+    focusBtn.innerHTML = FOCUS_ICON;
     focusBtn.addEventListener('click', () => focusOnBlock(block));
 
     const minimizeBtn = document.createElement('button');
@@ -2670,7 +2673,7 @@ function renderBlock(block, options = {}) {
 
     const focusBtnFull = document.createElement('button');
     focusBtnFull.className = 'block-focus-btn';
-    focusBtnFull.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Focar neste bloco';
+    focusBtnFull.innerHTML = `${FOCUS_ICON} Focar neste bloco`;
     focusBtnFull.addEventListener('click', () => focusOnBlock(block));
     
     footer.appendChild(quickAddContainer);
