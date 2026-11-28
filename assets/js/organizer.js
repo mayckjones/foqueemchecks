@@ -52,6 +52,8 @@ let state = {
     weekdayOrder: [],
     collapsedCompletedSections: [],
     hiddenBlockIds: [],
+    // Ordem das séries repetitivas "em sequência" (seriesId). Posição = índice + 1.
+    recurrenceSequence: [],
 };
 
 const DEFAULT_FILTER_ORDER = ['all', 'important', 'atrasadas', 'hoje', 'amanha', 'weekdays', 'futuras'];
@@ -389,6 +391,103 @@ function buildRecurringOccurrence(task, dueDate) {
     return occurrence;
 }
 
+// ===========================
+// SEQUÊNCIA DE TAREFAS REPETITIVAS
+// ===========================
+function getAllTasks() {
+    return [...state.inbox, ...state.blocks.flatMap(block => block.tasks || [])];
+}
+
+function getTaskSeriesId(task) {
+    const seriesId = task?.recurrence?.seriesId;
+    return typeof seriesId === 'string' && seriesId ? seriesId : null;
+}
+
+// Uma série está ativa enquanto existir a ocorrência "atual" (com repetição e ainda não substituída).
+function getActiveSeriesHeads() {
+    const heads = new Map();
+    getAllTasks().forEach(task => {
+        const recurrence = RECURRENCE.normalize(task.recurrence);
+        if (!recurrence?.seriesId || recurrence.spawnedTaskId) return;
+        heads.set(recurrence.seriesId, task);
+    });
+    return heads;
+}
+
+function pruneRecurrenceSequence() {
+    const current = Array.isArray(state.recurrenceSequence) ? state.recurrenceSequence : [];
+    const heads = getActiveSeriesHeads();
+    const pruned = [...new Set(current.filter(id => typeof id === 'string' && heads.has(id)))];
+    const changed = !Array.isArray(state.recurrenceSequence) || pruned.length !== state.recurrenceSequence.length;
+    state.recurrenceSequence = pruned;
+    return changed;
+}
+
+function getSequencePosition(seriesId) {
+    if (!seriesId || !Array.isArray(state.recurrenceSequence)) return 0;
+    return state.recurrenceSequence.indexOf(seriesId) + 1;
+}
+
+function getLeadingTitleNumber(text) {
+    const match = String(text || '').trim().match(/^(\d+)/);
+    return match ? Number.parseInt(match[1], 10) : null;
+}
+
+// Sugere a posição de quem entra agora: se o título começa com número (ex.: "4 - ..."),
+// encaixa entre as outras pelo número; senão, vai para o fim da fila.
+function suggestSequencePosition(task) {
+    const others = state.recurrenceSequence.filter(id => id !== getTaskSeriesId(task));
+    const ownNumber = getLeadingTitleNumber(task.text);
+    if (ownNumber === null) return others.length + 1;
+    const heads = getActiveSeriesHeads();
+    const index = others.findIndex(id => {
+        const otherNumber = getLeadingTitleNumber(heads.get(id)?.text);
+        return otherNumber !== null && otherNumber > ownNumber;
+    });
+    return index === -1 ? others.length + 1 : index + 1;
+}
+
+// position: número (1..N) para entrar/mover na sequência, ou null para sair dela.
+function setSeriesSequencePosition(seriesId, position) {
+    if (!seriesId) return;
+    const others = state.recurrenceSequence.filter(id => id !== seriesId);
+    if (position !== null) {
+        const index = Math.min(others.length, Math.max(0, Math.round(position) - 1));
+        others.splice(index, 0, seriesId);
+    }
+    state.recurrenceSequence = others;
+}
+
+function updateSequenceChips() {
+    document.querySelectorAll('.sequence-chip[data-series-id]').forEach(chip => {
+        const position = getSequencePosition(chip.dataset.seriesId);
+        if (position) {
+            chip.textContent = `#${position}`;
+            chip.title = `Posição ${position} na sequência — clique para alterar`;
+        } else {
+            chip.remove();
+        }
+    });
+}
+
+// Coloca no topo da lista as tarefas da sequência (novas e pendentes), na ordem definida.
+function placeOccurrencesInSequence(tasks, newOccurrences) {
+    const isPendingSequenced = task => !task.completed && getSequencePosition(getTaskSeriesId(task)) > 0;
+    const newSequenced = newOccurrences.filter(isPendingSequenced);
+    const newOthers = newOccurrences.filter(task => !newSequenced.includes(task));
+    if (newSequenced.length === 0) {
+        tasks.unshift(...newOccurrences);
+        return;
+    }
+    const existingSequenced = tasks.filter(isPendingSequenced);
+    const rest = tasks.filter(task => !existingSequenced.includes(task));
+    const ordered = [...existingSequenced, ...newSequenced]
+        .map((task, index) => ({ task, index }))
+        .sort((a, b) => (getSequencePosition(getTaskSeriesId(a.task)) - getSequencePosition(getTaskSeriesId(b.task))) || (a.index - b.index))
+        .map(item => item.task);
+    tasks.splice(0, tasks.length, ...ordered, ...newOthers, ...rest);
+}
+
 function materializeDueRecurrences() {
     const today = RECURRENCE.today();
     let createdCount = 0;
@@ -408,7 +507,7 @@ function materializeDueRecurrences() {
             task.recurrence = { ...recurrence, spawnedTaskId: occurrence.id };
         });
         if (occurrencesToAdd.length > 0) {
-            tasks.unshift(...occurrencesToAdd);
+            placeOccurrencesInSequence(tasks, occurrencesToAdd);
             createdCount += occurrencesToAdd.length;
         }
     });
@@ -683,6 +782,8 @@ function rebuildStateFromDOM() {
 // PERSISTENCE
 // ===========================
 function saveState() {
+    // Remove da sequência as séries que deixaram de existir (tarefa excluída ou sem repetição).
+    if (pruneRecurrenceSequence()) updateSequenceChips();
     try {
         if (window.FocusCloud?.writeLocalState) {
             window.FocusCloud.writeLocalState(STORAGE_KEY, state);
@@ -732,6 +833,7 @@ async function loadState() {
                     state.searchQuery = localState.searchQuery || '';
                     state.collapsedCompletedSections = localState.collapsedCompletedSections || [];
                     state.hiddenBlockIds = localState.hiddenBlockIds || [];
+                    state.recurrenceSequence = localState.recurrenceSequence || [];
                     normalizeFilterOrders(localState);
                     normalizeOrganizerTaskImportance();
                     window.FocusCloud?.showStatus(
@@ -752,6 +854,7 @@ async function loadState() {
                 state.searchQuery = cloudState.searchQuery || '';
                 state.collapsedCompletedSections = cloudState.collapsedCompletedSections || [];
                 state.hiddenBlockIds = cloudState.hiddenBlockIds || [];
+                state.recurrenceSequence = cloudState.recurrenceSequence || [];
                 normalizeFilterOrders(cloudState);
                 const normalized = normalizeOrganizerTaskImportance();
                 window.FocusCloud.writeLocalState(STORAGE_KEY, state, {
@@ -776,6 +879,7 @@ async function loadState() {
         state.searchQuery = localState.searchQuery || '';
         state.collapsedCompletedSections = localState.collapsedCompletedSections || [];
         state.hiddenBlockIds = localState.hiddenBlockIds || [];
+        state.recurrenceSequence = localState.recurrenceSequence || [];
         normalizeFilterOrders(localState);
         normalizeOrganizerTaskImportance();
         return true;
@@ -995,6 +1099,21 @@ function renderTaskCard(task, options = {}) {
             toggleRepeatPicker(task, recurrenceChip);
         });
         chipsEl.appendChild(recurrenceChip);
+
+        const sequencePosition = getSequencePosition(recurrence.seriesId);
+        if (sequencePosition) {
+            const sequenceChip = document.createElement('button');
+            sequenceChip.type = 'button';
+            sequenceChip.className = 'sequence-chip';
+            sequenceChip.dataset.seriesId = recurrence.seriesId;
+            sequenceChip.textContent = `#${sequencePosition}`;
+            sequenceChip.title = `Posição ${sequencePosition} na sequência — clique para alterar`;
+            sequenceChip.addEventListener('click', (event) => {
+                event.stopPropagation();
+                toggleRepeatPicker(task, sequenceChip);
+            });
+            chipsEl.appendChild(sequenceChip);
+        }
     }
 
     // Subtasks Badge
@@ -1396,9 +1515,11 @@ function toggleTaskColorPicker(task, anchor) {
     picker.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
 }
 
-function setTaskRecurrence(task, value) {
+// sequencePosition: undefined = não mexe na sequência; null = sai dela; número = posição (1..N).
+function setTaskRecurrence(task, value, sequencePosition) {
     const config = RECURRENCE.configOnly(value);
     if (!config) {
+        setSeriesSequencePosition(getTaskSeriesId(task), null);
         task.recurrence = null;
     } else {
         const existing = RECURRENCE.normalize(task.recurrence);
@@ -1407,10 +1528,12 @@ function setTaskRecurrence(task, value) {
             seriesId: existing?.seriesId || getRecurrenceSeriesId(task),
         };
         ensureRecurringTaskSchedule(task);
+        if (sequencePosition !== undefined) setSeriesSequencePosition(task.recurrence.seriesId, sequencePosition);
     }
     saveState();
     scheduleRecurrenceWakeUp();
     refreshTaskCard(task);
+    updateSequenceChips();
     refreshSidePanelRecurrence();
 }
 
@@ -1451,6 +1574,55 @@ function toggleRepeatPicker(task, anchor, options = {}) {
     customControls.append('A cada', intervalInput, unitSelect);
     picker.appendChild(customControls);
 
+    // Sequência: só vale para quem eu escolher incluir.
+    pruneRecurrenceSequence();
+    const seriesId = getTaskSeriesId(task);
+    const currentPosition = getSequencePosition(seriesId);
+    let sequenceEnabled = currentPosition > 0;
+    const sequenceSlots = state.recurrenceSequence.filter(id => id !== seriesId).length + 1;
+    let sequencePosition = currentPosition || suggestSequencePosition(task);
+
+    const sequenceControls = document.createElement('div');
+    sequenceControls.className = 'repeat-sequence';
+    const sequenceToggleLabel = document.createElement('label');
+    sequenceToggleLabel.className = 'repeat-sequence-toggle';
+    const sequenceToggle = document.createElement('input');
+    sequenceToggle.type = 'checkbox';
+    sequenceToggle.checked = sequenceEnabled;
+    sequenceToggleLabel.append(sequenceToggle, 'Seguir sequência');
+    const sequencePositionLabel = document.createElement('label');
+    sequencePositionLabel.className = 'repeat-sequence-position';
+    const sequenceSelect = document.createElement('select');
+    sequenceSelect.className = 'repeat-unit-select';
+    sequenceSelect.setAttribute('aria-label', 'Posição na sequência');
+    for (let position = 1; position <= sequenceSlots; position++) {
+        const option = document.createElement('option');
+        option.value = String(position);
+        option.textContent = `${position}º`;
+        sequenceSelect.appendChild(option);
+    }
+    sequenceSelect.value = String(sequencePosition);
+    sequencePositionLabel.append('Posição', sequenceSelect, `de ${sequenceSlots}`);
+    const sequenceHint = document.createElement('div');
+    sequenceHint.className = 'repeat-sequence-hint';
+    sequenceHint.textContent = 'Ao reaparecer, as tarefas em sequência ficam no topo, nessa ordem.';
+    sequenceControls.append(sequenceToggleLabel, sequencePositionLabel, sequenceHint);
+    picker.appendChild(sequenceControls);
+
+    const renderSequence = () => {
+        sequenceControls.hidden = !draft;
+        sequencePositionLabel.hidden = !sequenceEnabled;
+        sequenceHint.hidden = !sequenceEnabled;
+    };
+    sequenceToggle.addEventListener('change', () => {
+        sequenceEnabled = sequenceToggle.checked;
+        renderSequence();
+        window.requestAnimationFrame(positionPicker);
+    });
+    sequenceSelect.addEventListener('change', () => {
+        sequencePosition = Number.parseInt(sequenceSelect.value, 10) || 1;
+    });
+
     const renderOptions = () => {
         optionsContainer.replaceChildren();
         const recurrenceOptions = [
@@ -1481,6 +1653,7 @@ function toggleRepeatPicker(task, anchor, options = {}) {
             intervalInput.value = String(draft.interval || 1);
             unitSelect.value = draft.unit || 'day';
         }
+        renderSequence();
         if (picker.isConnected) window.requestAnimationFrame(positionPicker);
     };
 
@@ -1560,7 +1733,7 @@ function toggleRepeatPicker(task, anchor, options = {}) {
             draft.interval = Math.min(365, Math.max(1, Number.parseInt(intervalInput.value, 10) || 1));
             draft.unit = unitSelect.value;
         }
-        setTaskRecurrence(task, draft);
+        setTaskRecurrence(task, draft, sequenceEnabled ? sequencePosition : null);
         close();
     });
     window.setTimeout(() => {

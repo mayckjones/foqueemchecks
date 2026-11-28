@@ -1442,6 +1442,23 @@ textarea.task-text-input:focus-visible {
     height: 11px;
 }
 
+.sequence-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--primary);
+    font: 700 10px var(--font);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+
+.sequence-chip:hover {
+    background: var(--primary-light);
+}
+
 .task-actions {
     display: flex;
     align-items: center;
@@ -1882,6 +1899,58 @@ textarea:focus-visible {
 
 .repeat-unit-select {
     padding-inline: 6px;
+}
+
+.repeat-sequence {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 7px 2px 2px;
+    padding: 9px;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-xs);
+    background: var(--bg-secondary);
+    font-size: 12px;
+    color: var(--text);
+}
+
+.repeat-sequence[hidden],
+.repeat-sequence [hidden] {
+    display: none;
+}
+
+.repeat-sequence-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.repeat-sequence-toggle input {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--primary);
+    cursor: pointer;
+}
+
+.repeat-sequence-position {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+.repeat-sequence-position select {
+    width: 64px;
+}
+
+.repeat-sequence-hint {
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--text-tertiary);
 }
 
 .repeat-picker-actions {
