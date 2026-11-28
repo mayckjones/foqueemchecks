@@ -2956,7 +2956,6 @@ function setInboxOpen(open) {
     const label = open ? 'Fechar Inbox' : 'Abrir Inbox';
     btnToggleInbox.setAttribute('aria-label', label);
     btnToggleInbox.title = label;
-    document.getElementById('inbox-toggle-label').textContent = label;
     if (open) {
         inboxInput.focus();
         autoResizeTextArea(inboxInput);
