@@ -1547,6 +1547,55 @@ textarea:focus-visible {
     height: 15px;
 }
 
+/* ========== LOCK (BLOCKS & TASKS) ========== */
+.block-lock-btn[aria-pressed="true"] {
+    color: var(--primary);
+}
+
+.block-lock-btn[aria-pressed="true"]:hover {
+    background: var(--primary-light);
+    color: var(--primary);
+}
+
+.task-lock-btn {
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--text-tertiary);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity var(--motion-fast) ease,
+                color var(--motion-fast) ease,
+                background-color var(--motion-fast) ease;
+}
+
+.task-card:hover .task-lock-btn,
+.task-card:focus-within .task-lock-btn,
+.task-lock-btn[aria-pressed="true"] {
+    opacity: 1;
+}
+
+.task-lock-btn:hover {
+    background: var(--bg-secondary);
+    color: var(--text);
+}
+
+.task-lock-btn[aria-pressed="true"] {
+    color: var(--primary);
+}
+
+.task-lock-btn svg {
+    width: 14px;
+    height: 14px;
+}
+
 /* ========== TASK COLOR ========== */
 .task-card.has-task-color::before {
     content: '';
@@ -2858,6 +2907,7 @@ textarea:focus-visible {
 
 @media (hover: none) {
     .task-actions,
+    .task-lock-btn,
     .subtask-delete {
         opacity: 1;
         visibility: visible;
@@ -3158,6 +3208,7 @@ textarea:focus-visible {
     }
 
     .task-actions,
+    .task-lock-btn,
     .subtask-delete {
         opacity: 1;
         visibility: visible;

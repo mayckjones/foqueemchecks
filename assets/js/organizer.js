@@ -38,6 +38,8 @@ const DEFAULT_BLOCKS = [
 const BLOCK_COLORS = ['urgent', 'important', 'canwait', 'quick', 'blue', 'teal', 'pink', 'gray', 'yellow', 'indigo'];
 // Cores livres para marcar tarefas (sem significado fixo). Usam as mesmas variáveis das cores de bloco.
 const TASK_COLORS = ['urgent', 'important', 'yellow', 'canwait', 'teal', 'blue', 'quick', 'pink'];
+const LOCK_ICON_CLOSED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>';
+const LOCK_ICON_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 7.75-1.4"></path></svg>';
 let nextColorIndex = 0;
 
 let state = {
@@ -146,6 +148,7 @@ function commitDrop(e) {
     const positions = captureLayout(dragData.blockId ? '.block-card:not([hidden])' : '.task-card:not(.hidden-by-filter)');
     const dragging = document.querySelector(dragData.blockId ? '.dragging-block' : '.dragging');
     const { container, before, swapWith } = pendingDrop;
+    const blockOrderBefore = dragData.blockId ? [...container.querySelectorAll(':scope > .block-card')] : null;
     if (dragging && swapWith && swapWith !== dragging) {
         const placeholder = document.createComment('block-swap');
         container.replaceChild(placeholder, dragging);
@@ -154,8 +157,25 @@ function commitDrop(e) {
     } else if (dragging && before !== dragging) {
         container.insertBefore(dragging, before || null);
     }
+    if (blockOrderBefore) keepLockedBlocksInPlace(container, blockOrderBefore);
     clearAllDragOver();
     animateLayoutFrom(positions);
+}
+
+// Blocos com cadeado ficam na mesma posição da grade; os demais se reorganizam ao redor deles.
+function keepLockedBlocksInPlace(container, previousOrder) {
+    const lockedSlots = new Map();
+    previousOrder.forEach((element, index) => {
+        if (element.classList.contains('block-locked')) lockedSlots.set(index, element);
+    });
+    if (lockedSlots.size === 0) return;
+
+    const currentOrder = [...container.querySelectorAll(':scope > .block-card')];
+    if (currentOrder.length !== previousOrder.length) return;
+    const movable = currentOrder.filter(element => !element.classList.contains('block-locked'));
+    const finalOrder = previousOrder.map((_, index) => lockedSlots.get(index) || movable.shift());
+    const reference = currentOrder[currentOrder.length - 1].nextSibling;
+    finalOrder.forEach(element => container.insertBefore(element, reference));
 }
 
 function clearTaskConversionTargets() {
@@ -312,6 +332,7 @@ function normalizeTaskShape(task) {
     if (!Array.isArray(task.subtasks)) { task.subtasks = []; changed = true; }
     if (typeof task.important !== 'boolean') { task.important = false; changed = true; }
     if ('color' in task && !TASK_COLORS.includes(task.color)) { delete task.color; changed = true; }
+    if ('locked' in task && task.locked !== true) { delete task.locked; changed = true; }
     const normalizedRecurrence = RECURRENCE.normalize(task.recurrence);
     if (task.recurrence && !normalizedRecurrence) { task.recurrence = null; changed = true; }
     if (normalizedRecurrence && JSON.stringify(normalizedRecurrence) !== JSON.stringify(task.recurrence)) {
@@ -328,6 +349,7 @@ function normalizeOrganizerTasks() {
     state.inbox.forEach(task => { changed = normalizeTaskShape(task) || changed; });
     state.blocks.forEach(block => {
         if (!Array.isArray(block.tasks)) { block.tasks = []; changed = true; }
+        if ('locked' in block && (block.locked !== true || isMyDayBlock(block))) { delete block.locked; changed = true; }
         block.tasks.forEach(task => { changed = normalizeTaskShape(task) || changed; });
     });
     return changed;
@@ -353,6 +375,7 @@ function buildRecurringOccurrence(task, dueDate) {
     occurrence.id = `rec_${safeSeriesId}_${dueDate.replaceAll('-', '')}`;
     occurrence.important = Boolean(task.important);
     if (TASK_COLORS.includes(task.color)) occurrence.color = task.color;
+    if (task.locked === true) occurrence.locked = true;
     occurrence.days = [getCategoryForDate(dueDate), dueDate].filter(Boolean);
     occurrence.subtasks = (task.subtasks || []).map(subtask => ({
         ...subtask,
@@ -529,7 +552,7 @@ function getDragDropTargetBlock(container, x, y) {
 
 function previewBlockDrop(blocksPanel, x, y) {
     const dragging = document.querySelector('.dragging-block');
-    const swapTarget = [...blocksPanel.querySelectorAll('.block-card:not(.dragging-block):not([hidden])')].find(card => {
+    const swapTarget = [...blocksPanel.querySelectorAll('.block-card:not(.dragging-block):not(.block-locked):not([hidden])')].find(card => {
         const box = card.getBoundingClientRect();
         return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
     });
@@ -862,7 +885,9 @@ function getTaskDayDisplay(task) {
 function renderTaskCard(task, options = {}) {
     const card = document.createElement('div');
     card.className = 'task-card' + (task.completed ? ' completed' : '');
-    card.draggable = true;
+    const isTaskLocked = task.locked === true;
+    card.draggable = !isTaskLocked;
+    card.classList.toggle('task-locked', isTaskLocked);
     card.dataset.taskId = task.id;
 
     if (options.animateEntry && !prefersReducedMotion()) {
@@ -1015,6 +1040,21 @@ function renderTaskCard(task, options = {}) {
         toggleTaskColorPicker(task, colorBtn);
     });
 
+    const lockBtn = document.createElement('button');
+    lockBtn.type = 'button';
+    lockBtn.className = 'task-lock-btn';
+    lockBtn.title = isTaskLocked ? 'Tarefa travada — clique para destravar' : 'Travar posição da tarefa';
+    lockBtn.setAttribute('aria-label', isTaskLocked ? 'Destravar a tarefa' : 'Travar a posição da tarefa');
+    lockBtn.setAttribute('aria-pressed', String(isTaskLocked));
+    lockBtn.innerHTML = isTaskLocked ? LOCK_ICON_CLOSED : LOCK_ICON_OPEN;
+    lockBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (task.locked === true) delete task.locked;
+        else task.locked = true;
+        saveState();
+        refreshTaskCard(task);
+    });
+
     // Details button
     const detailsBtn = document.createElement('button');
     detailsBtn.className = 'task-action-btn';
@@ -1066,13 +1106,14 @@ function renderTaskCard(task, options = {}) {
     card.appendChild(checkbox);
     card.appendChild(content);
     card.appendChild(actions);
+    card.appendChild(lockBtn);
     card.appendChild(colorBtn);
     card.appendChild(importantBtn);
 
     // Drag events
     card.addEventListener('dragstart', (e) => {
         e.stopPropagation(); // Previne que arraste o bloco inteiro quando estiver arrastando apenas a tarefa
-        if (e.target.closest('input, textarea, button') || card.querySelector('.task-text-input')) {
+        if (task.locked === true || e.target.closest('input, textarea, button') || card.querySelector('.task-text-input')) {
             e.preventDefault();
             return;
         }
@@ -2084,6 +2125,7 @@ function renderBlock(block, options = {}) {
     const card = document.createElement('div');
     card.className = 'block-card';
     card.classList.toggle('my-day-block', isMyDayBlock(block));
+    card.classList.toggle('block-locked', block.locked === true);
     card.dataset.blockId = block.id;
     card.hidden = isBlockHidden(block);
     // O arraste por ponteiro mantém a roda do mouse disponível durante a ação.
@@ -2096,7 +2138,7 @@ function renderBlock(block, options = {}) {
         card.addEventListener('animationend', () => card.classList.remove('block-entering'), { once: true });
     }
 
-    const canStartBlockPointerDrag = (target) => !isMyDayBlock(block) && (
+    const canStartBlockPointerDrag = (target) => !isMyDayBlock(block) && block.locked !== true && (
         target.closest('.block-title') || !target.closest(
             'input, textarea, button, .block-color-dot, .color-picker, .task-card'
         )
@@ -2244,6 +2286,26 @@ function renderBlock(block, options = {}) {
     minimizeBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path></svg>';
     minimizeBtn.addEventListener('click', () => minimizeBlock(block.id));
 
+    const lockBtn = document.createElement('button');
+    lockBtn.className = 'block-action-btn block-lock-btn';
+    lockBtn.type = 'button';
+    const updateLockBtn = () => {
+        const locked = block.locked === true;
+        lockBtn.innerHTML = locked ? LOCK_ICON_CLOSED : LOCK_ICON_OPEN;
+        lockBtn.title = locked ? 'Bloco travado — clique para destravar' : 'Travar posição do bloco';
+        lockBtn.setAttribute('aria-label', locked ? `Destravar o bloco ${block.title}` : `Travar a posição do bloco ${block.title}`);
+        lockBtn.setAttribute('aria-pressed', String(locked));
+        card.classList.toggle('block-locked', locked);
+    };
+    updateLockBtn();
+    lockBtn.addEventListener('click', () => {
+        if (block.locked === true) delete block.locked;
+        else block.locked = true;
+        saveState();
+        updateLockBtn();
+        showToast(block.locked ? `Bloco “${block.title}” travado.` : `Bloco “${block.title}” destravado.`);
+    });
+
     const deleteBtn = document.createElement('button');
     deleteBtn.className = 'block-action-btn danger';
     deleteBtn.title = 'Remover bloco';
@@ -2251,6 +2313,7 @@ function renderBlock(block, options = {}) {
     deleteBtn.addEventListener('click', () => deleteBlock(block.id));
 
     actions.appendChild(count);
+    if (!isMyDayBlock(block)) actions.appendChild(lockBtn);
     actions.appendChild(minimizeBtn);
     actions.appendChild(focusBtn);
     if (!isMyDayBlock(block)) actions.appendChild(deleteBtn);
