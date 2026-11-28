@@ -40,6 +40,8 @@ const BLOCK_COLORS = ['urgent', 'important', 'canwait', 'quick', 'blue', 'teal',
 const TASK_COLORS = ['urgent', 'important', 'yellow', 'canwait', 'teal', 'blue', 'quick', 'pink'];
 // Alvo com flecha: mesmo ícone do botão "Modo Foco" do cabeçalho.
 const FOCUS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="13" r="9"></circle><circle cx="11" cy="13" r="5"></circle><circle cx="11" cy="13" r="1" fill="currentColor"></circle><path d="M11 13l5.5-5.5"></path><path d="M16 8V4.5L19 1.5v3.5h3.5L19.5 8z" fill="currentColor" stroke-width="1.5"></path></svg>';
+const BELL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>';
+const NOTE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="13" y2="17"></line></svg>';
 const LOCK_ICON_CLOSED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>';
 const LOCK_ICON_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 7.75-1.4"></path></svg>';
 let nextColorIndex = 0;
@@ -242,6 +244,7 @@ function createTask(text) {
         days: [],
         subtasks: [],
         recurrence: null,
+        createdAt: new Date().toISOString(),
     };
 }
 
@@ -340,6 +343,14 @@ function normalizeTaskShape(task) {
     if (typeof task.important !== 'boolean') { task.important = false; changed = true; }
     if ('color' in task && !TASK_COLORS.includes(task.color)) { delete task.color; changed = true; }
     if ('locked' in task && task.locked !== true) { delete task.locked; changed = true; }
+    if ('reminder' in task && !parseReminder(task.reminder)) { delete task.reminder; delete task.reminderNotified; changed = true; }
+    if ('note' in task && (typeof task.note !== 'string' || !task.note)) { delete task.note; changed = true; }
+    task.subtasks.forEach(subtask => {
+        if (!subtask || typeof subtask !== 'object') return;
+        if ('color' in subtask && !TASK_COLORS.includes(subtask.color)) { delete subtask.color; changed = true; }
+        if ('important' in subtask && subtask.important !== true) { delete subtask.important; changed = true; }
+        if ('days' in subtask && !Array.isArray(subtask.days)) { delete subtask.days; changed = true; }
+    });
     const normalizedRecurrence = RECURRENCE.normalize(task.recurrence);
     if (task.recurrence && !normalizedRecurrence) { task.recurrence = null; changed = true; }
     if (normalizedRecurrence && JSON.stringify(normalizedRecurrence) !== JSON.stringify(task.recurrence)) {
@@ -1151,6 +1162,33 @@ function renderTaskCard(task, options = {}) {
         }
     }
 
+    // Lembrete e anotação
+    const reminderDate = parseReminder(task.reminder);
+    if (reminderDate || task.note) {
+        let chipsEl = content.querySelector('.task-chips');
+        if (!chipsEl) {
+            chipsEl = document.createElement('div');
+            chipsEl.className = 'task-chips';
+            content.appendChild(chipsEl);
+        }
+        if (reminderDate) {
+            const reminderChip = document.createElement('span');
+            reminderChip.className = 'reminder-chip' + (reminderDate < new Date() && !task.completed ? ' overdue' : '');
+            reminderChip.title = `Lembrete: ${formatReminder(reminderDate)}`;
+            reminderChip.innerHTML = `${BELL_ICON}<span></span>`;
+            reminderChip.lastChild.textContent = formatReminder(reminderDate, true);
+            chipsEl.appendChild(reminderChip);
+        }
+        if (task.note) {
+            const noteChip = document.createElement('span');
+            noteChip.className = 'note-chip';
+            noteChip.title = 'Tem anotação';
+            noteChip.setAttribute('aria-label', 'Tem anotação');
+            noteChip.innerHTML = NOTE_ICON;
+            chipsEl.appendChild(noteChip);
+        }
+    }
+
     // Subtasks Badge
     const subtasks = task.subtasks || [];
     if (subtasks.length > 0) {
@@ -1834,12 +1872,16 @@ function toggleRepeatPicker(task, anchor, options = {}) {
     }, 10);
 }
 
-function toggleDayPicker(task, card) {
+// options.anchor: abre flutuando junto a esse botão (painel/etapas) em vez de dentro do card.
+// options.target: objeto cujas datas são editadas (padrão: a própria tarefa).
+// options.onSave(days): substitui o salvamento padrão da tarefa.
+function toggleDayPicker(task, card, options = {}) {
     closeTaskPickers();
 
+    const target = options.target || task;
     const picker = document.createElement('div');
     picker.className = 'day-picker open';
-    let draftDays = [...task.days];
+    let draftDays = [...(target.days || [])];
     let dateInput;
 
     const setDraftDate = (key, exactDate) => {
@@ -1895,8 +1937,20 @@ function toggleDayPicker(task, card) {
     picker.appendChild(actions);
     renderOptions();
 
-    card.style.position = 'relative';
-    card.appendChild(picker);
+    if (options.anchor) {
+        picker.classList.add('floating-picker');
+        document.body.appendChild(picker);
+        const anchorRect = options.anchor.getBoundingClientRect();
+        const pickerRect = picker.getBoundingClientRect();
+        let top = anchorRect.bottom + 4;
+        if (top + pickerRect.height > window.innerHeight - 8) top = Math.max(8, anchorRect.top - pickerRect.height - 4);
+        const left = Math.min(window.innerWidth - pickerRect.width - 8, Math.max(8, anchorRect.right - pickerRect.width));
+        picker.style.top = `${top}px`;
+        picker.style.left = `${left}px`;
+    } else {
+        card.style.position = 'relative';
+        card.appendChild(picker);
+    }
 
     const close = () => {
         picker.remove();
@@ -1916,6 +1970,11 @@ function toggleDayPicker(task, card) {
 
     cancelButton.addEventListener('click', close);
     confirmButton.addEventListener('click', () => {
+        if (options.onSave) {
+            close();
+            options.onSave(draftDays);
+            return;
+        }
         task.days = draftDays;
         if (task.completed && task.recurrence && !task.recurrence.spawnedTaskId) {
             delete task.recurrence.nextDate;
@@ -1926,6 +1985,7 @@ function toggleDayPicker(task, card) {
         close();
         refreshTaskCard(task);
     });
+    picker.addEventListener('click', e => e.stopPropagation());
     setTimeout(() => {
         document.addEventListener('click', closeHandler, true);
         document.addEventListener('keydown', escapeHandler, true);
@@ -3316,7 +3376,7 @@ function refreshTaskCard(task) {
     if (currentCard) currentCard.replaceWith(renderTaskCard(task));
 
     if (currentEditingTask && currentEditingTask.id === task.id) {
-        document.getElementById('side-panel-title').textContent = task.text;
+        refreshSidePanel();
     }
 
     refreshTaskVisibility();
@@ -4105,6 +4165,20 @@ const sidePanelRepeatButton = document.getElementById('side-panel-repeat');
 const sidePanelRepeatValue = document.getElementById('side-panel-repeat-value');
 const subtaskListEl = document.getElementById('subtask-list');
 const subtaskInputEl = document.getElementById('subtask-input');
+const sidePanelCheck = document.getElementById('side-panel-check');
+const sidePanelTitleInput = document.getElementById('side-panel-title-input');
+const sidePanelStar = document.getElementById('side-panel-star');
+const sidePanelMyDay = document.getElementById('side-panel-myday');
+const sidePanelMyDayLabel = document.getElementById('side-panel-myday-label');
+const sidePanelReminder = document.getElementById('side-panel-reminder');
+const sidePanelReminderLabel = document.getElementById('side-panel-reminder-label');
+const sidePanelReminderClear = document.getElementById('side-panel-reminder-clear');
+const sidePanelDue = document.getElementById('side-panel-due');
+const sidePanelDueLabel = document.getElementById('side-panel-due-label');
+const sidePanelDueClear = document.getElementById('side-panel-due-clear');
+const sidePanelNote = document.getElementById('side-panel-note');
+const sidePanelCreated = document.getElementById('side-panel-created');
+const sidePanelDelete = document.getElementById('side-panel-delete');
 
 function setSidePanelMode(mode) {
     sidePanelMode = mode;
@@ -4117,25 +4191,312 @@ function setSidePanelMode(mode) {
 }
 
 function openSidePanel(task) {
+    if (currentEditingTask && currentEditingTask !== task) commitSidePanelEdits();
     currentEditingTask = task;
-    document.getElementById('side-panel-title').textContent = task.text;
-    refreshSidePanelRecurrence();
+    refreshSidePanel();
     renderSubtasks();
     sidePanel.classList.add('active');
+}
+
+// Atualiza o painel a partir da tarefa (sem recriar as etapas, para não perder uma edição em andamento).
+function refreshSidePanel() {
+    const task = currentEditingTask;
+    if (!task) return;
+    if (document.activeElement !== sidePanelTitleInput) {
+        sidePanelTitleInput.value = task.text;
+        autoResizeTextArea(sidePanelTitleInput);
+    }
+    sidePanelCheck.setAttribute('aria-pressed', String(Boolean(task.completed)));
+    sidePanelCheck.title = task.completed ? 'Marcar como pendente' : 'Marcar como concluída';
+    sidePanelCheck.setAttribute('aria-label', sidePanelCheck.title);
+    sidePanelTitleInput.classList.toggle('completed', Boolean(task.completed));
+    sidePanelStar.setAttribute('aria-pressed', String(Boolean(task.important)));
+    sidePanelStar.title = task.important ? 'Remover importância' : 'Marcar como importante';
+    sidePanelStar.setAttribute('aria-label', sidePanelStar.title);
+
+    const inMyDay = findTaskLocation(task.id).blockId === MY_DAY_BLOCK_ID;
+    sidePanelMyDayLabel.textContent = inMyDay ? 'Adicionado a Meu Dia' : 'Adicionar a Meu Dia';
+    sidePanelMyDay.classList.toggle('active', inMyDay);
+    sidePanelMyDay.title = inMyDay ? 'Clique para remover de Meu Dia' : '';
+
+    const reminderDate = parseReminder(task.reminder);
+    sidePanelReminderLabel.textContent = reminderDate ? `Lembrar em ${formatReminder(reminderDate)}` : 'Lembrar-me';
+    sidePanelReminder.classList.toggle('active', Boolean(reminderDate));
+    sidePanelReminderClear.hidden = !reminderDate;
+
+    const dueDate = getTaskExactDate(task);
+    sidePanelDueLabel.textContent = dueDate ? `Vence em ${formatDisplayDate(dueDate)}` : 'Adicionar data de conclusão';
+    sidePanelDue.classList.toggle('active', Boolean(dueDate));
+    sidePanelDueClear.hidden = !dueDate;
+
+    refreshSidePanelRecurrence();
+
+    if (document.activeElement !== sidePanelNote) {
+        sidePanelNote.value = task.note || '';
+        autoResizeTextArea(sidePanelNote);
+    }
+    const created = task.createdAt ? new Date(task.createdAt) : null;
+    sidePanelCreated.textContent = created && !Number.isNaN(created.getTime())
+        ? `Criada em ${created.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}`
+        : '';
 }
 
 function refreshSidePanelRecurrence() {
     if (!sidePanelRepeatValue || !currentEditingTask) return;
     const recurrence = RECURRENCE.normalize(currentEditingTask.recurrence);
-    sidePanelRepeatValue.textContent = RECURRENCE.getLabel(recurrence);
+    sidePanelRepeatValue.textContent = recurrence ? `Repetir: ${RECURRENCE.getLabel(recurrence)}` : 'Repetir';
     sidePanelRepeatButton.classList.toggle('active', Boolean(recurrence));
 }
 
+// Salva título e anotação que ainda estejam sendo digitados.
+function commitSidePanelEdits() {
+    const task = currentEditingTask;
+    if (!task) return;
+    let changed = false;
+    const title = normalizeTaskText(sidePanelTitleInput.value);
+    if (title && title !== task.text) { task.text = title; changed = true; }
+    const note = sidePanelNote.value.replace(/\s+$/, '');
+    if (note !== (task.note || '')) {
+        if (note) task.note = note; else delete task.note;
+        changed = true;
+    }
+    if (changed) {
+        saveState();
+        refreshTaskCard(task);
+    }
+}
+
 function closeSidePanel() {
+    commitSidePanelEdits();
     closeTaskPickers();
+    closeSubtaskMenu();
     sidePanel.classList.remove('active');
     setSidePanelMode('comparison');
     currentEditingTask = null;
+}
+
+// "Meu dia" é um bloco: adicionar move a tarefa para lá (com a data de hoje) e lembra de onde veio.
+function toggleTaskMyDay(task) {
+    const location = findTaskLocation(task.id);
+    if (location.type === 'unknown') return;
+    const myDayBlock = state.blocks.find(isMyDayBlock);
+    if (!myDayBlock) return;
+    const sourceCollection = getTaskCollection(location);
+    const index = sourceCollection.indexOf(task);
+    if (index < 0) return;
+
+    if (location.blockId === MY_DAY_BLOCK_ID) {
+        const origin = task.myDayOrigin;
+        let targetCollection = origin ? getTaskCollection(origin) : null;
+        let fellBack = false;
+        if (!targetCollection || targetCollection === myDayBlock.tasks) { targetCollection = state.inbox; fellBack = true; }
+        sourceCollection.splice(index, 1);
+        targetCollection.unshift(task);
+        delete task.myDayOrigin;
+        saveState();
+        refreshTaskContainersState();
+        showToast(fellBack ? 'Removida de Meu Dia e enviada para o Inbox.' : 'Removida de Meu Dia.');
+    } else {
+        task.myDayOrigin = { type: location.type, blockId: location.blockId };
+        sourceCollection.splice(index, 1);
+        myDayBlock.tasks.unshift(task);
+        assignTaskToMyDay(task);
+        saveState();
+        refreshTaskContainersState();
+        showToast('Adicionada a Meu Dia.');
+    }
+    refreshSidePanel();
+}
+
+function setTaskDueDays(task, days) {
+    task.days = days;
+    if (task.completed && task.recurrence && !task.recurrence.spawnedTaskId) {
+        delete task.recurrence.nextDate;
+        ensureRecurringTaskSchedule(task);
+        scheduleRecurrenceWakeUp();
+    }
+    saveState();
+    refreshTaskCard(task);
+}
+
+// ===========================
+// LEMBRETES
+// ===========================
+let reminderTimer = null;
+
+function parseReminder(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function toReminderValue(date) {
+    const pad = n => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function formatReminder(date, short = false) {
+    const today = new Date();
+    const tomorrow = new Date(); tomorrow.setDate(today.getDate() + 1);
+    const time = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    if (date.toDateString() === today.toDateString()) return `hoje, ${time}`;
+    if (date.toDateString() === tomorrow.toDateString()) return `amanhã, ${time}`;
+    const day = date.toLocaleDateString('pt-BR', short ? { day: '2-digit', month: '2-digit' } : { weekday: 'short', day: '2-digit', month: 'short' });
+    return `${day}, ${time}`;
+}
+
+function setTaskReminder(task, date) {
+    if (date) {
+        task.reminder = toReminderValue(date);
+        delete task.reminderNotified;
+        requestReminderPermission();
+    } else {
+        delete task.reminder;
+        delete task.reminderNotified;
+    }
+    saveState();
+    refreshTaskCard(task);
+    scheduleReminders();
+}
+
+function requestReminderPermission() {
+    if (!('Notification' in window) || Notification.permission !== 'default') return;
+    Notification.requestPermission().catch(() => {});
+}
+
+function notifyReminder(task) {
+    const message = `Lembrete: ${task.text}`;
+    showToast(message);
+    if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+            const notification = new Notification('Foque em Checks', { body: task.text, tag: `reminder-${task.id}` });
+            notification.onclick = () => {
+                window.focus();
+                openSidePanel(task);
+                notification.close();
+            };
+        } catch (error) {
+            console.warn('Não foi possível mostrar a notificação:', error);
+        }
+    }
+}
+
+// Agenda o próximo lembrete. Os que venceram com o app fechado avisam assim que ele abre.
+function scheduleReminders() {
+    window.clearTimeout(reminderTimer);
+    reminderTimer = null;
+    const now = Date.now();
+    let nextTime = null;
+    let changed = false;
+    getAllTasks().forEach(task => {
+        const date = parseReminder(task.reminder);
+        if (!date || task.completed || task.reminderNotified === task.reminder) return;
+        if (date.getTime() <= now) {
+            task.reminderNotified = task.reminder;
+            changed = true;
+            notifyReminder(task);
+        } else if (nextTime === null || date.getTime() < nextTime) {
+            nextTime = date.getTime();
+        }
+    });
+    if (changed) saveState();
+    if (nextTime !== null) {
+        reminderTimer = window.setTimeout(scheduleReminders, Math.min(nextTime - now + 500, 2147483647));
+    }
+}
+
+function openReminderPicker(task, anchor) {
+    closeTaskPickers();
+    const picker = document.createElement('div');
+    picker.className = 'day-picker open floating-picker reminder-picker';
+    picker.setAttribute('role', 'dialog');
+    picker.setAttribute('aria-label', 'Escolher lembrete');
+
+    const at = (daysAhead, hour, minute = 0) => {
+        const date = new Date();
+        date.setDate(date.getDate() + daysAhead);
+        date.setHours(hour, minute, 0, 0);
+        return date;
+    };
+    const laterToday = new Date(Date.now() + 3 * 60 * 60 * 1000);
+    laterToday.setMinutes(0, 0, 0);
+    const nextMonday = (() => {
+        const date = at(1, 9);
+        while (date.getDay() !== 1) date.setDate(date.getDate() + 1);
+        return date;
+    })();
+    const presets = [];
+    if (laterToday.toDateString() === new Date().toDateString()) presets.push(['Mais tarde hoje', laterToday]);
+    presets.push(['Amanhã', at(1, 9)], ['Próxima semana', nextMonday]);
+
+    const close = () => {
+        picker.remove();
+        document.removeEventListener('click', closeHandler, true);
+        document.removeEventListener('keydown', escapeHandler, true);
+    };
+    picker.closePicker = close;
+
+    presets.forEach(([label, date]) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'day-picker-item';
+        item.innerHTML = `${BELL_ICON}<span></span><small></small>`;
+        item.children[1].textContent = label;
+        item.children[2].textContent = formatReminder(date);
+        item.addEventListener('click', () => {
+            close();
+            setTaskReminder(task, date);
+        });
+        picker.appendChild(item);
+    });
+
+    const custom = document.createElement('input');
+    custom.type = 'datetime-local';
+    custom.className = 'day-picker-date-input';
+    custom.setAttribute('aria-label', 'Escolher data e hora');
+    custom.value = task.reminder || toReminderValue(at(1, 9));
+    picker.appendChild(custom);
+
+    const actions = document.createElement('div');
+    actions.className = 'day-picker-actions';
+    const cancelButton = document.createElement('button');
+    cancelButton.type = 'button';
+    cancelButton.className = 'day-picker-action';
+    cancelButton.textContent = 'Cancelar';
+    cancelButton.addEventListener('click', close);
+    const confirmButton = document.createElement('button');
+    confirmButton.type = 'button';
+    confirmButton.className = 'day-picker-action confirm';
+    confirmButton.textContent = 'Salvar';
+    confirmButton.addEventListener('click', () => {
+        const date = parseReminder(custom.value);
+        if (!date) { custom.focus(); return; }
+        close();
+        setTaskReminder(task, date);
+    });
+    actions.append(cancelButton, confirmButton);
+    picker.appendChild(actions);
+
+    const hint = document.createElement('div');
+    hint.className = 'reminder-hint';
+    hint.textContent = 'O lembrete toca enquanto o app estiver aberto em alguma aba.';
+    picker.appendChild(hint);
+
+    document.body.appendChild(picker);
+    const anchorRect = anchor.getBoundingClientRect();
+    const pickerRect = picker.getBoundingClientRect();
+    let top = anchorRect.bottom + 4;
+    if (top + pickerRect.height > window.innerHeight - 8) top = Math.max(8, anchorRect.top - pickerRect.height - 4);
+    picker.style.top = `${top}px`;
+    picker.style.left = `${Math.min(window.innerWidth - pickerRect.width - 8, Math.max(8, anchorRect.right - pickerRect.width))}px`;
+
+    const closeHandler = event => { if (!picker.contains(event.target) && !anchor.contains(event.target)) close(); };
+    const escapeHandler = event => { if (event.key === 'Escape') { event.preventDefault(); close(); } };
+    picker.addEventListener('click', event => event.stopPropagation());
+    window.setTimeout(() => {
+        document.addEventListener('click', closeHandler, true);
+        document.addEventListener('keydown', escapeHandler, true);
+    }, 10);
 }
 
 function deleteSubtaskFromTask(task, subtaskIndex) {
@@ -4166,15 +4527,267 @@ sidePanelRepeatButton.addEventListener('click', event => {
 });
 sidePanelOverlay.addEventListener('click', (e) => e.preventDefault());
 
+sidePanelCheck.addEventListener('click', () => {
+    const task = currentEditingTask;
+    if (!task) return;
+    const location = findTaskLocation(task.id);
+    setTaskCompleted(task, !task.completed);
+    saveState();
+    refreshTaskContainerState(location);
+    refreshSidePanel();
+});
+
+sidePanelStar.addEventListener('click', () => {
+    const task = currentEditingTask;
+    if (!task) return;
+    task.important = !task.important;
+    saveState();
+    refreshTaskCard(task);
+});
+
+sidePanelTitleInput.addEventListener('input', () => autoResizeTextArea(sidePanelTitleInput));
+sidePanelTitleInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        sidePanelTitleInput.blur();
+    }
+    if (event.key === 'Escape' && currentEditingTask) {
+        event.preventDefault();
+        sidePanelTitleInput.value = currentEditingTask.text;
+        sidePanelTitleInput.blur();
+    }
+});
+sidePanelTitleInput.addEventListener('blur', () => {
+    if (!currentEditingTask) return;
+    if (!normalizeTaskText(sidePanelTitleInput.value)) sidePanelTitleInput.value = currentEditingTask.text;
+    commitSidePanelEdits();
+    refreshSidePanel();
+});
+
+sidePanelMyDay.addEventListener('click', () => {
+    if (currentEditingTask) toggleTaskMyDay(currentEditingTask);
+});
+
+sidePanelReminder.addEventListener('click', event => {
+    event.stopPropagation();
+    if (currentEditingTask) openReminderPicker(currentEditingTask, sidePanelReminder);
+});
+sidePanelReminderClear.addEventListener('click', () => {
+    if (currentEditingTask) setTaskReminder(currentEditingTask, null);
+});
+
+sidePanelDue.addEventListener('click', event => {
+    event.stopPropagation();
+    const task = currentEditingTask;
+    if (!task) return;
+    toggleDayPicker(task, null, { anchor: sidePanelDue, onSave: days => setTaskDueDays(task, days) });
+});
+sidePanelDueClear.addEventListener('click', () => {
+    if (currentEditingTask) setTaskDueDays(currentEditingTask, []);
+});
+
+let noteSaveTimer = null;
+sidePanelNote.addEventListener('input', () => {
+    autoResizeTextArea(sidePanelNote);
+    window.clearTimeout(noteSaveTimer);
+    noteSaveTimer = window.setTimeout(commitSidePanelEdits, 600);
+});
+sidePanelNote.addEventListener('blur', () => {
+    window.clearTimeout(noteSaveTimer);
+    commitSidePanelEdits();
+});
+
+sidePanelDelete.addEventListener('click', async () => {
+    const task = currentEditingTask;
+    if (!task) return;
+    commitSidePanelEdits();
+    await deleteTask(task.id);
+    if (!getTaskById(task.id)) closeSidePanel();
+});
+
+const KEBAB_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg>';
+const STAR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.1 8.3 22 9.3 17 14.2 18.2 21.1 12 17.8 5.8 21.1 7 14.2 2 9.3 8.9 8.3 12 2"></polygon></svg>';
+
+function refreshAfterSubtaskChange() {
+    saveState();
+    renderSubtasks();
+    refreshTaskCard(currentEditingTask);
+}
+
+function startEditSubtask(subtask, textEl) {
+    const input = document.createElement('textarea');
+    input.className = 'task-text-input';
+    input.setAttribute('aria-label', 'Editar etapa');
+    input.value = subtask.text;
+    input.rows = 1;
+    const adjustHeight = () => autoResizeTextArea(input);
+    input.addEventListener('input', adjustHeight);
+    textEl.replaceWith(input);
+    input.focus();
+    input.setSelectionRange(0, input.value.length);
+    adjustHeight();
+
+    const finish = () => {
+        const val = normalizeTaskText(input.value);
+        if (val && val !== subtask.text) subtask.text = val;
+        refreshAfterSubtaskChange();
+    };
+    input.addEventListener('blur', finish, { once: true });
+    input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); input.blur(); }
+        if (ev.key === 'Escape') { ev.preventDefault(); input.value = subtask.text; input.blur(); }
+    });
+}
+
+function promoteSubtask(task, subtaskId) {
+    const index = (task.subtasks || []).findIndex(item => item.id === subtaskId);
+    if (index < 0) return;
+    const [subtask] = task.subtasks.splice(index, 1);
+    const newTask = createTask(subtask.text);
+    newTask.completed = Boolean(subtask.completed);
+    if (newTask.completed) newTask.completedAt = new Date().toISOString();
+    newTask.important = subtask.important === true;
+    if (TASK_COLORS.includes(subtask.color)) newTask.color = subtask.color;
+    if (Array.isArray(subtask.days)) newTask.days = [...subtask.days];
+    state.inbox.unshift(newTask);
+    refreshAfterSubtaskChange();
+    refreshTaskContainerState({ type: 'inbox', blockId: null }, { animateNew: true });
+    showToast('Etapa promovida a tarefa no Inbox.');
+}
+
+function closeSubtaskMenu() {
+    document.querySelectorAll('.subtask-menu').forEach(menu => menu.closePicker?.());
+}
+
+// Menu ⋮ de cada etapa (no modelo do Microsoft To Do).
+function toggleSubtaskMenu(task, subtask, anchor) {
+    const openMenu = document.querySelector('.subtask-menu');
+    const wasOpen = openMenu?.dataset.subtaskId === subtask.id;
+    closeSubtaskMenu();
+    closeTaskPickers();
+    if (wasOpen) return;
+
+    const menu = document.createElement('div');
+    menu.className = 'folder-move-menu subtask-menu';
+    menu.dataset.subtaskId = subtask.id;
+    menu.setAttribute('role', 'menu');
+
+    const close = () => {
+        menu.remove();
+        document.removeEventListener('click', closeHandler, true);
+        document.removeEventListener('keydown', escapeHandler, true);
+    };
+    menu.closePicker = close;
+
+    const addItem = (iconHtml, label, onClick, className = '') => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = `folder-move-item ${className}`.trim();
+        item.setAttribute('role', 'menuitem');
+        item.innerHTML = iconHtml;
+        const span = document.createElement('span');
+        span.textContent = label;
+        item.appendChild(span);
+        item.addEventListener('click', () => { close(); onClick(); });
+        menu.appendChild(item);
+    };
+
+    const checkIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="8 12 11 15 16 9"></polyline></svg>';
+    addItem(checkIcon, subtask.completed ? 'Marcar como não concluída' : 'Marcar como concluída', () => {
+        subtask.completed = !subtask.completed;
+        refreshAfterSubtaskChange();
+    });
+    addItem(STAR_ICON, subtask.important ? 'Remover importância' : 'Marcar como importante', () => {
+        if (subtask.important) delete subtask.important; else subtask.important = true;
+        refreshAfterSubtaskChange();
+    });
+    addItem(PENCIL_ICON, 'Editar texto', () => {
+        const textEl = subtaskListEl.querySelector(`.subtask-item[data-subtask-id="${subtask.id}"] .subtask-text`);
+        if (textEl) startEditSubtask(subtask, textEl);
+    });
+    const calendarIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>';
+    const subtaskDate = (subtask.days || []).find(day => RECURRENCE.parseLocalDate(day));
+    addItem(calendarIcon, subtaskDate ? 'Alterar data' : 'Adicionar data', () => {
+        toggleDayPicker(task, null, {
+            anchor,
+            target: subtask,
+            onSave: days => {
+                if (days.length) subtask.days = days; else delete subtask.days;
+                refreshAfterSubtaskChange();
+            },
+        });
+    });
+    if (subtaskDate) {
+        addItem(calendarIcon, 'Remover data', () => {
+            delete subtask.days;
+            refreshAfterSubtaskChange();
+        });
+    }
+
+    // Cores (mesma paleta das tarefas)
+    const colorRow = document.createElement('div');
+    colorRow.className = 'subtask-menu-colors';
+    colorRow.setAttribute('aria-label', 'Cor da etapa');
+    [...TASK_COLORS, null].forEach(color => {
+        const swatch = document.createElement('button');
+        swatch.type = 'button';
+        swatch.className = 'task-color-swatch' + (color ? '' : ' none');
+        const isActive = color ? subtask.color === color : !TASK_COLORS.includes(subtask.color);
+        swatch.setAttribute('aria-pressed', String(isActive));
+        swatch.title = color ? 'Usar esta cor' : 'Sem cor';
+        swatch.setAttribute('aria-label', swatch.title);
+        if (color) swatch.style.setProperty('--swatch-color', `var(--block-${color})`);
+        swatch.addEventListener('click', () => {
+            close();
+            if (color) subtask.color = color; else delete subtask.color;
+            refreshAfterSubtaskChange();
+        });
+        colorRow.appendChild(swatch);
+    });
+    menu.appendChild(colorRow);
+
+    const promoteIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>';
+    addItem(promoteIcon, 'Promover a tarefa', () => promoteSubtask(task, subtask.id), 'menu-separated');
+    const trashIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 15H6L5 6"></path></svg>';
+    addItem(trashIcon, 'Excluir etapa', () => {
+        const index = task.subtasks.findIndex(item => item.id === subtask.id);
+        if (index >= 0) deleteSubtaskFromTask(task, index);
+    }, 'danger');
+
+    document.body.appendChild(menu);
+    const anchorRect = anchor.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    let top = anchorRect.bottom + 4;
+    if (top + menuRect.height > window.innerHeight - 8) top = Math.max(8, anchorRect.top - menuRect.height - 4);
+    menu.style.top = `${top}px`;
+    menu.style.left = `${Math.min(window.innerWidth - menuRect.width - 8, Math.max(8, anchorRect.right - menuRect.width))}px`;
+
+    const closeHandler = event => { if (!menu.contains(event.target) && !anchor.contains(event.target)) close(); };
+    const escapeHandler = event => {
+        if (event.key === 'Escape') { event.preventDefault(); close(); anchor.focus(); }
+    };
+    menu.addEventListener('click', event => event.stopPropagation());
+    window.setTimeout(() => {
+        document.addEventListener('click', closeHandler, true);
+        document.addEventListener('keydown', escapeHandler, true);
+    }, 10);
+    menu.querySelector('.folder-move-item')?.focus({ preventScroll: true });
+}
+
 function renderSubtasks() {
     if (!currentEditingTask) return;
+    const task = currentEditingTask;
     subtaskListEl.innerHTML = '';
-    const subtasks = currentEditingTask.subtasks || [];
-    
-    subtasks.forEach((subtask, index) => {
+    const subtasks = task.subtasks || [];
+
+    subtasks.forEach((subtask) => {
         const item = document.createElement('div');
         item.className = 'subtask-item' + (subtask.completed ? ' completed' : '');
         item.dataset.subtaskId = subtask.id;
+        if (TASK_COLORS.includes(subtask.color)) {
+            item.classList.add('has-task-color');
+            item.style.setProperty('--task-color', `var(--block-${subtask.color})`);
+        }
 
         const dragHandle = document.createElement('span');
         dragHandle.className = 'subtask-drag-handle';
@@ -4182,7 +4795,7 @@ function renderSubtasks() {
         dragHandle.title = 'Arrastar para reordenar';
         dragHandle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="6" r="1"></circle><circle cx="15" cy="6" r="1"></circle><circle cx="9" cy="12" r="1"></circle><circle cx="15" cy="12" r="1"></circle><circle cx="9" cy="18" r="1"></circle><circle cx="15" cy="18" r="1"></circle></svg>';
         dragHandle.addEventListener('dragstart', (e) => {
-            subtaskDragState = { subtaskId: subtask.id, taskId: currentEditingTask.id };
+            subtaskDragState = { subtaskId: subtask.id, taskId: task.id };
             item.classList.add('subtask-dragging');
             e.dataTransfer.effectAllowed = 'move';
             e.dataTransfer.setData('text/plain', subtask.id);
@@ -4191,91 +4804,64 @@ function renderSubtasks() {
             item.classList.remove('subtask-dragging');
             subtaskDragState = null;
         });
-        
-        const checkbox = document.createElement('div');
+
+        const checkbox = document.createElement('button');
+        checkbox.type = 'button';
         checkbox.className = 'subtask-checkbox' + (subtask.completed ? ' completed' : '');
-        checkbox.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
-        
+        checkbox.setAttribute('aria-label', subtask.completed ? 'Marcar etapa como não concluída' : 'Marcar etapa como concluída');
+        checkbox.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
         checkbox.addEventListener('click', () => {
             subtask.completed = !subtask.completed;
-            saveState();
-            renderSubtasks();
-            refreshTaskCard(currentEditingTask);
+            refreshAfterSubtaskChange();
         });
 
+        const body = document.createElement('div');
+        body.className = 'subtask-body';
         const textEl = document.createElement('div');
         textEl.className = 'subtask-text';
         textEl.textContent = subtask.text;
         textEl.title = 'Clique para editar';
-        
         textEl.addEventListener('click', (e) => {
             e.stopPropagation();
-            const input = document.createElement('textarea');
-            input.className = 'task-text-input';
-            input.setAttribute('aria-label', 'Editar subtarefa');
-            input.value = subtask.text;
-            input.rows = 1;
-            
-            const adjustHeight = () => autoResizeTextArea(input);
-            input.addEventListener('input', adjustHeight);
+            startEditSubtask(subtask, textEl);
+        });
+        body.appendChild(textEl);
 
-            textEl.replaceWith(input);
-            input.focus();
-            input.setSelectionRange(0, input.value.length);
-            adjustHeight();
+        const subtaskDate = (subtask.days || []).find(day => RECURRENCE.parseLocalDate(day));
+        if (subtaskDate) {
+            const meta = document.createElement('div');
+            meta.className = 'subtask-meta';
+            const isOverdue = !subtask.completed && subtaskDate < RECURRENCE.today();
+            meta.classList.toggle('overdue', isOverdue);
+            meta.textContent = formatDisplayDate(subtaskDate);
+            body.appendChild(meta);
+        }
 
-            const finish = () => {
-                const val = normalizeTaskText(input.value);
-                if (val && val !== subtask.text) {
-                    subtask.text = val;
-                    saveState();
-                }
-                renderSubtasks();
-                refreshTaskCard(currentEditingTask);
-            };
-
-            input.addEventListener('blur', finish);
-            input.addEventListener('keydown', (ev) => {
-                if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); input.blur(); }
-                if (ev.key === 'Escape') { input.value = subtask.text; input.blur(); }
-            });
+        const starBtn = document.createElement('button');
+        starBtn.type = 'button';
+        starBtn.className = 'subtask-star';
+        starBtn.setAttribute('aria-pressed', String(subtask.important === true));
+        starBtn.title = subtask.important ? 'Remover importância' : 'Marcar como importante';
+        starBtn.setAttribute('aria-label', starBtn.title);
+        starBtn.innerHTML = STAR_ICON;
+        starBtn.addEventListener('click', () => {
+            if (subtask.important) delete subtask.important; else subtask.important = true;
+            refreshAfterSubtaskChange();
         });
 
-        const actions = document.createElement('div');
-        actions.style.display = 'flex';
-        actions.style.gap = '4px';
-
-        const promoteBtn = document.createElement('button');
-        promoteBtn.className = 'subtask-delete';
-        promoteBtn.title = 'Promover a tarefa';
-        promoteBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polyline points="9 18 15 12 9 6"></polyline></svg>';
-        promoteBtn.addEventListener('click', () => {
-            currentEditingTask.subtasks.splice(index, 1);
-            const newTask = createTask(subtask.text);
-            newTask.completed = subtask.completed;
-            state.inbox.unshift(newTask);
-            saveState();
-            renderSubtasks();
-            refreshTaskCard(currentEditingTask);
-            refreshTaskContainerState({ type: 'inbox', blockId: null }, { animateNew: true });
+        const menuBtn = document.createElement('button');
+        menuBtn.type = 'button';
+        menuBtn.className = 'subtask-menu-btn';
+        menuBtn.title = 'Mais opções';
+        menuBtn.setAttribute('aria-label', `Mais opções da etapa ${subtask.text}`);
+        menuBtn.setAttribute('aria-haspopup', 'menu');
+        menuBtn.innerHTML = KEBAB_ICON;
+        menuBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleSubtaskMenu(task, subtask, menuBtn);
         });
 
-        const delBtn = document.createElement('button');
-        delBtn.className = 'subtask-delete';
-        delBtn.title = 'Excluir';
-        delBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
-        
-        delBtn.addEventListener('click', () => {
-            deleteSubtaskFromTask(currentEditingTask, index);
-        });
-
-        actions.appendChild(promoteBtn);
-        actions.appendChild(delBtn);
-
-        item.appendChild(dragHandle);
-        item.appendChild(checkbox);
-        item.appendChild(textEl);
-        item.appendChild(actions);
+        item.append(dragHandle, checkbox, body, starBtn, menuBtn);
         subtaskListEl.appendChild(item);
     });
 }
@@ -4354,6 +4940,7 @@ async function init() {
     const activatedRecurrences = materializeDueRecurrences();
     if (myDayEnsured || foldersEnsured || hiddenBlocksNormalized || normalizedTasks || activatedRecurrences > 0) saveState();
     initFolderBar();
+    scheduleReminders();
     normalizeFilterOrders(state);
     restoreCollapsedCompletedSections(state);
     applyFilterOrders();
