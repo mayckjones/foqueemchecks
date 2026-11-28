@@ -36,6 +36,8 @@ const DEFAULT_BLOCKS = [
 ];
 
 const BLOCK_COLORS = ['urgent', 'important', 'canwait', 'quick', 'blue', 'teal', 'pink', 'gray', 'yellow', 'indigo'];
+// Cores livres para marcar tarefas (sem significado fixo). Usam as mesmas variáveis das cores de bloco.
+const TASK_COLORS = ['urgent', 'important', 'yellow', 'canwait', 'teal', 'blue', 'quick', 'pink'];
 let nextColorIndex = 0;
 
 let state = {
@@ -309,6 +311,7 @@ function normalizeTaskShape(task) {
     if (!Array.isArray(task.days)) { task.days = []; changed = true; }
     if (!Array.isArray(task.subtasks)) { task.subtasks = []; changed = true; }
     if (typeof task.important !== 'boolean') { task.important = false; changed = true; }
+    if ('color' in task && !TASK_COLORS.includes(task.color)) { delete task.color; changed = true; }
     const normalizedRecurrence = RECURRENCE.normalize(task.recurrence);
     if (task.recurrence && !normalizedRecurrence) { task.recurrence = null; changed = true; }
     if (normalizedRecurrence && JSON.stringify(normalizedRecurrence) !== JSON.stringify(task.recurrence)) {
@@ -349,6 +352,7 @@ function buildRecurringOccurrence(task, dueDate) {
     const occurrence = createTask(task.text);
     occurrence.id = `rec_${safeSeriesId}_${dueDate.replaceAll('-', '')}`;
     occurrence.important = Boolean(task.important);
+    if (TASK_COLORS.includes(task.color)) occurrence.color = task.color;
     occurrence.days = [getCategoryForDate(dueDate), dueDate].filter(Boolean);
     occurrence.subtasks = (task.subtasks || []).map(subtask => ({
         ...subtask,
@@ -868,6 +872,12 @@ function renderTaskCard(task, options = {}) {
 
     card.classList.toggle('hidden-by-filter', !taskMatchesCurrentView(task));
 
+    const taskColor = TASK_COLORS.includes(task.color) ? task.color : null;
+    if (taskColor) {
+        card.classList.add('has-task-color');
+        card.style.setProperty('--task-color', `var(--block-${taskColor})`);
+    }
+
     // Checkbox
     const checkbox = document.createElement('div');
     checkbox.className = 'task-checkbox';
@@ -993,6 +1003,18 @@ function renderTaskCard(task, options = {}) {
         refreshTaskVisibility();
     });
 
+    const colorBtn = document.createElement('button');
+    colorBtn.type = 'button';
+    colorBtn.className = 'task-color-btn';
+    colorBtn.title = taskColor ? 'Mudar cor da tarefa' : 'Escolher cor da tarefa';
+    colorBtn.setAttribute('aria-label', colorBtn.title);
+    colorBtn.setAttribute('aria-haspopup', 'true');
+    colorBtn.innerHTML = '<span class="task-color-dot" aria-hidden="true"></span>';
+    colorBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleTaskColorPicker(task, colorBtn);
+    });
+
     // Details button
     const detailsBtn = document.createElement('button');
     detailsBtn.className = 'task-action-btn';
@@ -1044,6 +1066,7 @@ function renderTaskCard(task, options = {}) {
     card.appendChild(checkbox);
     card.appendChild(content);
     card.appendChild(actions);
+    card.appendChild(colorBtn);
     card.appendChild(importantBtn);
 
     // Drag events
@@ -1244,10 +1267,92 @@ function formatDisplayDate(dateString) {
 }
 
 function closeTaskPickers() {
-    document.querySelectorAll('.day-picker.open, .repeat-picker.open').forEach(picker => {
+    document.querySelectorAll('.day-picker.open, .repeat-picker.open, .task-color-picker.open').forEach(picker => {
         if (typeof picker.closePicker === 'function') picker.closePicker();
         else picker.remove();
     });
+}
+
+function setTaskColor(task, color) {
+    if (TASK_COLORS.includes(color)) task.color = color;
+    else delete task.color;
+    saveState();
+    refreshTaskCard(task);
+}
+
+function toggleTaskColorPicker(task, anchor) {
+    const openPicker = document.querySelector('.task-color-picker.open');
+    const wasOpenForThisTask = openPicker?.dataset.taskId === task.id;
+    closeTaskPickers();
+    if (wasOpenForThisTask) return;
+
+    const picker = document.createElement('div');
+    picker.className = 'task-color-picker open';
+    picker.dataset.taskId = task.id;
+    picker.setAttribute('role', 'dialog');
+    picker.setAttribute('aria-label', 'Escolher cor da tarefa');
+
+    const addSwatch = (color) => {
+        const swatch = document.createElement('button');
+        swatch.type = 'button';
+        swatch.className = 'task-color-swatch' + (color ? '' : ' none');
+        const isActive = color ? task.color === color : !TASK_COLORS.includes(task.color);
+        swatch.setAttribute('aria-pressed', String(isActive));
+        swatch.title = color ? 'Usar esta cor' : 'Sem cor';
+        swatch.setAttribute('aria-label', swatch.title);
+        if (color) swatch.style.setProperty('--swatch-color', `var(--block-${color})`);
+        swatch.addEventListener('click', () => {
+            close();
+            setTaskColor(task, color);
+        });
+        picker.appendChild(swatch);
+    };
+    TASK_COLORS.forEach(addSwatch);
+    addSwatch(null);
+
+    document.body.appendChild(picker);
+
+    const anchorRect = anchor.getBoundingClientRect();
+    const pickerRect = picker.getBoundingClientRect();
+    const viewportPadding = 8;
+    let top = anchorRect.bottom + 4;
+    if (top + pickerRect.height > window.innerHeight - viewportPadding) {
+        top = Math.max(viewportPadding, anchorRect.top - pickerRect.height - 4);
+    }
+    const left = Math.min(
+        window.innerWidth - pickerRect.width - viewportPadding,
+        Math.max(viewportPadding, anchorRect.right - pickerRect.width)
+    );
+    picker.style.top = `${top}px`;
+    picker.style.left = `${left}px`;
+
+    const close = () => {
+        picker.remove();
+        document.removeEventListener('click', closeHandler, true);
+        document.removeEventListener('keydown', escapeHandler, true);
+        window.removeEventListener('resize', close);
+        window.removeEventListener('scroll', close, true);
+    };
+    picker.closePicker = close;
+    // Cliques na própria bolinha ficam com o handler dela (abre/fecha).
+    const closeHandler = event => {
+        if (!picker.contains(event.target) && !anchor.contains(event.target)) close();
+    };
+    const escapeHandler = event => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            close();
+            anchor.focus();
+        }
+    };
+    picker.addEventListener('click', event => event.stopPropagation());
+    window.setTimeout(() => {
+        document.addEventListener('click', closeHandler, true);
+        document.addEventListener('keydown', escapeHandler, true);
+        window.addEventListener('resize', close);
+        window.addEventListener('scroll', close, true);
+    }, 10);
+    picker.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
 }
 
 function setTaskRecurrence(task, value) {

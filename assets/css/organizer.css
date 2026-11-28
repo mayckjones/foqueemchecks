@@ -1547,6 +1547,121 @@ textarea:focus-visible {
     height: 15px;
 }
 
+/* ========== TASK COLOR ========== */
+.task-card.has-task-color::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--task-color);
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+    pointer-events: none;
+}
+
+.task-card.completed.has-task-color::before {
+    opacity: 0.45;
+}
+
+.task-color-btn {
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    cursor: pointer;
+    transition: background-color var(--motion-fast) ease;
+}
+
+.task-color-btn:hover {
+    background: var(--bg-secondary);
+}
+
+.task-color-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1.5px solid var(--text-tertiary);
+    opacity: 0.6;
+    transition: opacity var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+
+.task-color-btn:hover .task-color-dot,
+.task-color-btn:focus-visible .task-color-dot {
+    opacity: 1;
+}
+
+.task-card.has-task-color .task-color-dot {
+    background: var(--task-color);
+    border-color: var(--task-color);
+    opacity: 1;
+}
+
+.task-color-btn:active .task-color-dot {
+    transform: scale(0.88);
+}
+
+.task-color-picker {
+    position: fixed;
+    z-index: 1500;
+    display: grid;
+    grid-template-columns: repeat(5, 24px);
+    gap: 6px;
+    padding: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-lg);
+}
+
+.task-color-swatch {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    background: var(--swatch-color);
+    background-clip: padding-box;
+    cursor: pointer;
+    transition: transform var(--motion-fast) ease, border-color var(--motion-fast) ease;
+}
+
+.task-color-swatch:hover {
+    transform: scale(1.1);
+}
+
+.task-color-swatch[aria-pressed="true"] {
+    border-color: var(--text);
+}
+
+.task-color-swatch.none {
+    position: relative;
+    background: transparent;
+    border-color: var(--border);
+}
+
+.task-color-swatch.none::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 3px;
+    bottom: 3px;
+    width: 2px;
+    background: var(--text-tertiary);
+    transform: translateX(-50%) rotate(45deg);
+    border-radius: 1px;
+}
+
+.task-color-swatch.none[aria-pressed="true"] {
+    border-color: var(--text);
+}
+
 /* ========== DAY PICKER DROPDOWN ========== */
 .day-picker {
     position: absolute;
