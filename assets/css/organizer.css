@@ -488,7 +488,14 @@ body {
     padding: 20px;
     overflow-y: auto;
     align-content: start;
+    /* Cada bloco tem a altura do próprio conteúdo, para a caixa de
+       adicionar tarefa ficar logo abaixo da última tarefa. */
+    align-items: start;
     min-width: 0;
+}
+
+.blocks-panel > .add-block-card {
+    align-self: stretch;
 }
 
 .hidden-blocks-control {
