@@ -414,6 +414,26 @@ function getActiveSeriesHeads() {
     return heads;
 }
 
+// Ocorrência atual de uma repetitiva: se for apagada, a repetição acaba.
+// (As cópias antigas já substituídas têm spawnedTaskId e podem ser apagadas sem efeito.)
+function isActiveRecurrenceHead(task) {
+    const recurrence = RECURRENCE.normalize(task?.recurrence);
+    return Boolean(recurrence && !recurrence.spawnedTaskId);
+}
+
+// Blocos que estão mostrando a aba "Sequência" (preferência da sessão).
+const sequenceViewBlockIds = new Set();
+
+function getSequencedHeads(tasks) {
+    return tasks
+        .filter(task => isActiveRecurrenceHead(task) && getSequencePosition(getTaskSeriesId(task)) > 0)
+        .sort((a, b) => getSequencePosition(getTaskSeriesId(a)) - getSequencePosition(getTaskSeriesId(b)));
+}
+
+function isBlockInSequenceView(blockId) {
+    return Boolean(blockId && sequenceViewBlockIds.has(blockId));
+}
+
 function pruneRecurrenceSequence() {
     const current = Array.isArray(state.recurrenceSequence) ? state.recurrenceSequence : [];
     const heads = getActiveSeriesHeads();
@@ -752,7 +772,10 @@ function rebuildStateFromDOM() {
     document.querySelectorAll('.block-card').forEach(blockCard => {
         const blockId = blockCard.dataset.blockId;
         const block = state.blocks.find(b => b.id === blockId);
-        if (block) {
+        if (block && isBlockInSequenceView(blockId)) {
+            // A aba "Sequência" mostra só parte das tarefas: a lista real fica como está.
+            newBlocks.push(block);
+        } else if (block) {
             block.tasks = Array.from(blockCard.querySelectorAll('.task-card'))
                 .map(card => allTasks.get(card.dataset.taskId))
                 .filter(Boolean);
@@ -990,7 +1013,8 @@ function renderTaskCard(task, options = {}) {
     const card = document.createElement('div');
     card.className = 'task-card' + (task.completed ? ' completed' : '');
     const isTaskLocked = task.locked === true;
-    card.draggable = !isTaskLocked;
+    const dragDisabled = isTaskLocked || options.inSequenceView === true;
+    card.draggable = !dragDisabled;
     card.classList.toggle('task-locked', isTaskLocked);
     card.dataset.taskId = task.id;
 
@@ -999,7 +1023,7 @@ function renderTaskCard(task, options = {}) {
         card.addEventListener('animationend', () => card.classList.remove('task-entering'), { once: true });
     }
 
-    card.classList.toggle('hidden-by-filter', !taskMatchesCurrentView(task));
+    card.classList.toggle('hidden-by-filter', !options.inSequenceView && !taskMatchesCurrentView(task));
 
     const taskColor = TASK_COLORS.includes(task.color) ? task.color : null;
     if (taskColor) {
@@ -1232,7 +1256,7 @@ function renderTaskCard(task, options = {}) {
     // Drag events
     card.addEventListener('dragstart', (e) => {
         e.stopPropagation(); // Previne que arraste o bloco inteiro quando estiver arrastando apenas a tarefa
-        if (task.locked === true || e.target.closest('input, textarea, button') || card.querySelector('.task-text-input')) {
+        if (dragDisabled || e.target.closest('input, textarea, button') || card.querySelector('.task-text-input')) {
             e.preventDefault();
             return;
         }
@@ -1293,7 +1317,55 @@ function getTaskLocationKey(location) {
     return location?.type === 'block' ? `block:${location.blockId}` : 'inbox';
 }
 
+function renderBlockViewTabs(container, location, sequencedCount) {
+    const inSequenceView = isBlockInSequenceView(location.blockId);
+    if (sequencedCount === 0 && !inSequenceView) return;
+
+    const tabs = document.createElement('div');
+    tabs.className = 'block-view-tabs';
+    tabs.setAttribute('role', 'tablist');
+    const addTab = (label, active, onSelect) => {
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.className = 'block-view-tab';
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('aria-selected', String(active));
+        tab.textContent = label;
+        tab.addEventListener('click', () => {
+            if (active) return;
+            onSelect();
+            refreshTaskContainerState(location);
+        });
+        tabs.appendChild(tab);
+    };
+    addTab('Todas', !inSequenceView, () => sequenceViewBlockIds.delete(location.blockId));
+    addTab(`Sequência (${sequencedCount})`, inSequenceView, () => sequenceViewBlockIds.add(location.blockId));
+    container.appendChild(tabs);
+}
+
+// Aba "Sequência": só as repetitivas sequenciadas (ocorrência atual), na ordem, pendentes e concluídas.
+// Sem arrastar, para não reordenar a lista completa a partir de uma lista parcial.
+function renderSequenceView(container, tasks, location) {
+    const sequenced = getSequencedHeads(tasks);
+    container.replaceChildren();
+    container.classList.add('sequence-view');
+    renderBlockViewTabs(container, location, sequenced.length);
+    if (sequenced.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'block-empty';
+        empty.textContent = 'Nenhuma tarefa em sequência neste bloco.';
+        container.appendChild(empty);
+        return;
+    }
+    sequenced.forEach(task => container.appendChild(renderTaskCard(task, { inSequenceView: true })));
+}
+
 function renderTaskCollection(container, tasks, location, options = {}) {
+    if (location.type === 'block' && isBlockInSequenceView(location.blockId)) {
+        renderSequenceView(container, tasks, location);
+        return;
+    }
+    container.classList.remove('sequence-view');
     const existingIds = new Set(
         [...container.querySelectorAll('.task-card')].map(card => card.dataset.taskId)
     );
@@ -1301,6 +1373,7 @@ function renderTaskCollection(container, tasks, location, options = {}) {
     const completedTasks = tasks.filter(task => task.completed);
 
     container.replaceChildren();
+    if (location.type === 'block') renderBlockViewTabs(container, location, getSequencedHeads(tasks).length);
 
     pendingTasks.forEach(task => {
         container.appendChild(renderTaskCard(task, {
@@ -1532,7 +1605,13 @@ function setTaskRecurrence(task, value, sequencePosition) {
     }
     saveState();
     scheduleRecurrenceWakeUp();
-    refreshTaskCard(task);
+    // Recarrega a lista da tarefa (abas/contagem) e as abas "Sequência" abertas (a ordem pode ter mudado).
+    const location = findTaskLocation(task.id);
+    if (location.type !== 'unknown') refreshTaskContainerState(location);
+    else refreshTaskCard(task);
+    sequenceViewBlockIds.forEach(blockId => {
+        if (blockId !== location?.blockId) refreshTaskContainerState({ type: 'block', blockId });
+    });
     updateSequenceChips();
     refreshSidePanelRecurrence();
 }
@@ -2077,11 +2156,18 @@ function animateRemoval(element, className, onComplete) {
     }, 190);
 }
 
-function deleteTask(taskId) {
+async function deleteTask(taskId) {
+    const task = getTaskById(taskId);
+    if (task && isActiveRecurrenceHead(task)) {
+        const confirmed = await showModal(
+            'Excluir tarefa repetitiva',
+            'Esta é a ocorrência atual de uma tarefa repetitiva. Ao excluí-la, a repetição é encerrada e ela não volta mais. Deseja excluir mesmo assim?'
+        );
+        if (!confirmed) return;
+    }
     const location = findTaskLocation(taskId);
     const collection = getTaskCollection(location);
-    const taskIndex = collection ? collection.findIndex(task => task.id === taskId) : -1;
-    const task = getTaskById(taskId);
+    const taskIndex = collection ? collection.findIndex(item => item.id === taskId) : -1;
     if (!task || !collection || taskIndex < 0) return;
     addDeletedItem('task', task, {
         type: location.type,
@@ -2099,14 +2185,27 @@ function deleteTask(taskId) {
 async function deleteCompletedTasks(location) {
     const collection = getTaskCollection(location);
     if (!collection) return;
-    const completedEntries = collection
+    const allCompleted = collection
         .map((task, index) => ({ task, index }))
         .filter(entry => entry.task.completed);
-    if (completedEntries.length === 0) return;
+    // Repetitivas aguardando a próxima data ficam: apagá-las encerraria a repetição.
+    const keptRecurring = allCompleted.filter(entry => isActiveRecurrenceHead(entry.task)).length;
+    const completedEntries = allCompleted.filter(entry => !isActiveRecurrenceHead(entry.task));
+    if (completedEntries.length === 0) {
+        if (keptRecurring > 0) {
+            showToast(keptRecurring === 1
+                ? 'Nada para excluir: a concluída restante é uma repetitiva aguardando a próxima data.'
+                : `Nada para excluir: as ${keptRecurring} concluídas restantes são repetitivas aguardando a próxima data.`);
+        }
+        return;
+    }
 
+    const keptText = keptRecurring > 0
+        ? ` ${keptRecurring} repetitiva(s) aguardando a próxima data serão mantidas.`
+        : '';
     const confirmed = await showModal(
         'Excluir tarefas concluídas',
-        `${completedEntries.length} tarefa(s) concluída(s) serão movidas para a lixeira. Deseja continuar?`
+        `${completedEntries.length} tarefa(s) concluída(s) serão movidas para a lixeira.${keptText} Deseja continuar?`
     );
     if (!confirmed) return;
 
@@ -2530,6 +2629,7 @@ function renderBlock(block, options = {}) {
         if (e.key !== 'Enter' || e.shiftKey) return;
         e.preventDefault();
         if (!quickAddInput.value.trim()) return;
+        sequenceViewBlockIds.delete(block.id);
         const newTask = createTaskForBlock(block, quickAddInput.value);
         block.tasks.push(newTask);
         saveState();
@@ -2554,6 +2654,7 @@ function renderBlock(block, options = {}) {
 
     quickAddBtn.addEventListener('click', () => {
         if (quickAddInput.value.trim()) {
+            sequenceViewBlockIds.delete(block.id);
             const newTask = createTaskForBlock(block, quickAddInput.value);
             block.tasks.push(newTask);
             saveState();
@@ -2582,6 +2683,8 @@ function renderBlock(block, options = {}) {
     // Drop zone events
     card.addEventListener('dragover', (e) => {
         if (!dragData || !dragData.taskId) return;
+        // Na aba "Sequência" a lista é parcial; soltar tarefas aqui só na aba "Todas".
+        if (isBlockInSequenceView(block.id)) return;
         e.preventDefault();
         e.stopPropagation();
         e.dataTransfer.dropEffect = 'move';
@@ -2606,7 +2709,7 @@ function renderBlock(block, options = {}) {
     });
 
     card.addEventListener('drop', (e) => {
-        if (dragData && dragData.taskId) commitDrop(e);
+        if (dragData && dragData.taskId && !isBlockInSequenceView(block.id)) commitDrop(e);
     });
 
     return card;
@@ -2745,7 +2848,9 @@ function refreshBlockAppearance(block) {
 function refreshTaskVisibility() {
     document.querySelectorAll('.task-card').forEach(card => {
         const task = getTaskById(card.dataset.taskId);
-        card.classList.toggle('hidden-by-filter', !task || !taskMatchesCurrentView(task));
+        // Na aba "Sequência" todas as sequenciadas aparecem, independentemente do filtro de datas.
+        const inSequenceView = Boolean(card.closest('.block-tasks.sequence-view'));
+        card.classList.toggle('hidden-by-filter', !task || (!inSequenceView && !taskMatchesCurrentView(task)));
     });
 
     state.blocks.forEach(block => {
