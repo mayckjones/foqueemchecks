@@ -3540,6 +3540,58 @@ button.subtask-checkbox.completed {
     color: var(--block-urgent);
 }
 
+/* Menu de contexto (clique direito) de tarefas e etapas */
+.task-context-menu,
+.subtask-menu {
+    min-width: 248px;
+    max-width: min(300px, calc(100vw - 16px));
+    max-height: calc(100vh - 16px);
+}
+
+.task-context-menu .folder-move-item {
+    padding: 8px 10px;
+}
+
+.task-context-menu .folder-move-item > span:not(.menu-item-chevron) {
+    flex: 1;
+    min-width: 0;
+}
+
+.task-context-menu .folder-move-item.active > svg {
+    color: var(--primary);
+}
+
+.task-context-menu .folder-move-item.active > svg polygon {
+    fill: currentColor;
+}
+
+.menu-separator {
+    height: 1px;
+    margin: 4px 2px;
+    background: var(--border-light);
+}
+
+.menu-item-hint {
+    flex-shrink: 0;
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-tertiary);
+    font: 500 11px var(--font);
+}
+
+.menu-item-chevron {
+    display: inline-flex;
+    margin-left: auto;
+    color: var(--text-tertiary);
+}
+
+.menu-item-chevron svg {
+    width: 13px;
+    height: 13px;
+}
+
 .subtask-menu-colors {
     display: grid;
     grid-template-columns: repeat(9, 22px);

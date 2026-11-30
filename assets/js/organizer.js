@@ -1302,6 +1302,15 @@ function renderTaskCard(task, options = {}) {
     card.appendChild(colorBtn);
     card.appendChild(importantBtn);
 
+    // Clique direito: menu de opções no modelo do Microsoft To Do
+    card.addEventListener('contextmenu', (e) => {
+        if (e.target.closest('input, textarea, .day-picker')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const point = getContextMenuPoint(e, card);
+        openTaskContextMenu(task, point.x, point.y);
+    });
+
     // Drag events
     card.addEventListener('dragstart', (e) => {
         e.stopPropagation(); // Previne que arraste o bloco inteiro quando estiver arrastando apenas a tarefa
@@ -4659,13 +4668,305 @@ function closeSubtaskMenu() {
     document.querySelectorAll('.subtask-menu').forEach(menu => menu.closePicker?.());
 }
 
-// Menu ⋮ de cada etapa (no modelo do Microsoft To Do).
-function toggleSubtaskMenu(task, subtask, anchor) {
+// ===========================
+// MENU DE CONTEXTO (clique direito)
+// ===========================
+const svgIcon = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const MENU_ICONS = {
+    sun: svgIcon('<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>'),
+    check: svgIcon('<circle cx="12" cy="12" r="9"></circle><polyline points="8 12 11 15 16 9"></polyline>'),
+    calendarToday: svgIcon('<rect x="3" y="4" width="18" height="17" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><rect x="10" y="12" width="4" height="4" rx="0.5"></rect>'),
+    calendarTomorrow: svgIcon('<rect x="3" y="4" width="18" height="17" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><path d="M9 14h6M13 12l2 2-2 2"></path>'),
+    calendarPick: svgIcon('<rect x="3" y="4" width="18" height="17" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"></path>'),
+    calendarRemove: svgIcon('<rect x="3" y="4" width="18" height="17" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><path d="M10 12l4 4M14 12l-4 4"></path>'),
+    repeat: svgIcon('<polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path>'),
+    details: svgIcon('<line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line>'),
+    move: svgIcon('<path d="M4 4v6a2 2 0 0 0 2 2h12"></path><polyline points="14 8 18 12 14 16"></polyline><line x1="4" y1="20" x2="20" y2="20"></line>'),
+    inbox: svgIcon('<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path>'),
+    block: svgIcon('<rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line>'),
+    chevronRight: svgIcon('<polyline points="9 6 15 12 9 18"></polyline>'),
+    chevronLeft: svgIcon('<polyline points="15 6 9 12 15 18"></polyline>'),
+    trash: svgIcon('<path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 15H6L5 6"></path>'),
+};
+
+// Âncora "virtual" no ponto do clique, para os seletores abrirem onde o mouse está.
+function createPointAnchor(x, y) {
+    return {
+        isPointAnchor: true,
+        getBoundingClientRect: () => new DOMRect(x, y, 0, 0),
+        contains: () => false,
+        focus: () => {},
+    };
+}
+
+// Tecla de menu / Shift+F10 disparam o evento sem coordenadas: usa o canto do elemento.
+function getContextMenuPoint(event, element) {
+    if (event.clientX || event.clientY) return { x: event.clientX, y: event.clientY };
+    const rect = element.getBoundingClientRect();
+    return { x: rect.left + 24, y: rect.top + rect.height / 2 };
+}
+
+function positionMenuAtPoint(menu, x, y) {
+    const rect = menu.getBoundingClientRect();
+    const padding = 8;
+    let left = x;
+    let top = y;
+    if (left + rect.width > window.innerWidth - padding) left = Math.max(padding, x - rect.width);
+    if (top + rect.height > window.innerHeight - padding) top = Math.max(padding, window.innerHeight - rect.height - padding);
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+}
+
+function closeTaskContextMenu() {
+    document.querySelectorAll('.task-context-menu').forEach(menu => menu.closePicker?.());
+}
+
+function afterTaskMenuChange(task) {
+    saveState();
+    refreshTaskCard(task);
+}
+
+function setTaskDueQuick(task, key) {
+    setTaskDueDays(task, [key, getDateForKey(key)]);
+    showToast(key === 'hoje' ? 'Data de conclusão: hoje.' : 'Data de conclusão: amanhã.');
+}
+
+function getLocationLabel(location) {
+    if (location.type === 'inbox') return 'Inbox';
+    return state.blocks.find(block => block.id === location.blockId)?.title || 'Bloco';
+}
+
+function moveTaskToLocation(task, target) {
+    const location = findTaskLocation(task.id);
+    const source = getTaskCollection(location);
+    const destination = getTaskCollection(target);
+    if (!source || !destination || source === destination) return;
+    // Meu Dia tem regras próprias (data de hoje e bloco de origem).
+    if (target.blockId === MY_DAY_BLOCK_ID) {
+        toggleTaskMyDay(task);
+        return;
+    }
+    const index = source.indexOf(task);
+    if (index < 0) return;
+    source.splice(index, 1);
+    destination.unshift(task);
+    delete task.myDayOrigin;
+    saveState();
+    refreshTaskContainersState();
+    if (currentEditingTask === task) refreshSidePanel();
+
+    const block = target.type === 'block' ? state.blocks.find(item => item.id === target.blockId) : null;
+    const notVisible = block && (!isBlockShown(block) || isBlockHidden(block));
+    showToast(`Tarefa movida para “${getLocationLabel(target)}”.${notVisible ? ' O bloco está em outra pasta ou minimizado.' : ''}`);
+}
+
+function openTaskContextMenu(task, x, y) {
+    closeTaskContextMenu();
+    closeSubtaskMenu();
+    closeFolderMoveMenu();
+    closeTaskPickers();
+
+    const point = createPointAnchor(x, y);
+    const menu = document.createElement('div');
+    menu.className = 'folder-move-menu task-context-menu';
+    menu.dataset.taskId = task.id;
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', `Opções da tarefa ${task.text}`);
+
+    const close = () => {
+        menu.remove();
+        document.removeEventListener('pointerdown', outsideHandler, true);
+        document.removeEventListener('keydown', escapeHandler, true);
+        window.removeEventListener('resize', close);
+        window.removeEventListener('scroll', scrollHandler, true);
+        window.removeEventListener('blur', close);
+    };
+    menu.closePicker = () => { close(); return true; };
+
+    const addItem = (iconHtml, label, onClick, opts = {}) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = `folder-move-item${opts.danger ? ' danger' : ''}${opts.active ? ' active' : ''}`;
+        item.setAttribute('role', 'menuitem');
+        item.innerHTML = iconHtml;
+        const span = document.createElement('span');
+        span.textContent = label;
+        item.appendChild(span);
+        if (opts.hint) {
+            const hint = document.createElement('small');
+            hint.className = 'menu-item-hint';
+            hint.textContent = opts.hint;
+            item.appendChild(hint);
+        }
+        if (opts.submenu) {
+            item.setAttribute('aria-haspopup', 'menu');
+            item.insertAdjacentHTML('beforeend', `<span class="menu-item-chevron">${MENU_ICONS.chevronRight}</span>`);
+        }
+        item.addEventListener('click', () => {
+            if (!opts.keepOpen) close();
+            onClick();
+        });
+        menu.appendChild(item);
+        return item;
+    };
+    const addSeparator = () => {
+        const separator = document.createElement('div');
+        separator.className = 'menu-separator';
+        separator.setAttribute('role', 'separator');
+        menu.appendChild(separator);
+    };
+
+    const renderMain = () => {
+        menu.replaceChildren();
+        const location = findTaskLocation(task.id);
+        const inMyDay = location.blockId === MY_DAY_BLOCK_ID;
+
+        if (state.blocks.some(isMyDayBlock)) {
+            addItem(MENU_ICONS.sun, inMyDay ? 'Remover de Meu Dia' : 'Adicionar a Meu Dia', () => toggleTaskMyDay(task));
+        }
+        addItem(STAR_ICON, task.important ? 'Remover importância' : 'Marcar como importante', () => {
+            task.important = !task.important;
+            afterTaskMenuChange(task);
+        }, { active: task.important });
+        addItem(MENU_ICONS.check, task.completed ? 'Marcar como não concluída' : 'Marcar como concluída', () => {
+            setTaskCompleted(task, !task.completed);
+            saveState();
+            refreshTaskContainerState(location);
+            if (currentEditingTask === task) refreshSidePanel();
+        });
+
+        addSeparator();
+        addItem(MENU_ICONS.calendarToday, 'Concluir hoje', () => setTaskDueQuick(task, 'hoje'));
+        addItem(MENU_ICONS.calendarTomorrow, 'Concluir amanhã', () => setTaskDueQuick(task, 'amanha'));
+        const dueDate = getTaskExactDate(task);
+        addItem(MENU_ICONS.calendarPick, 'Escolher uma data', () => {
+            toggleDayPicker(task, null, { anchor: point, onSave: days => setTaskDueDays(task, days) });
+        }, { hint: dueDate ? formatDisplayDate(dueDate) : '' });
+        if ((task.days || []).length > 0) {
+            addItem(MENU_ICONS.calendarRemove, 'Remover data', () => setTaskDueDays(task, []));
+        }
+        const reminderDate = parseReminder(task.reminder);
+        addItem(BELL_ICON, reminderDate ? 'Alterar lembrete' : 'Lembrar-me', () => openReminderPicker(task, point), {
+            hint: reminderDate ? formatReminder(reminderDate, true) : '',
+        });
+        if (reminderDate) {
+            addItem(BELL_ICON, 'Remover lembrete', () => setTaskReminder(task, null));
+        }
+        const recurrence = RECURRENCE.normalize(task.recurrence);
+        addItem(MENU_ICONS.repeat, 'Repetir', () => toggleRepeatPicker(task, point), {
+            hint: recurrence ? RECURRENCE.getLabel(recurrence) : '',
+            active: Boolean(recurrence),
+        });
+
+        addSeparator();
+        const colorRow = document.createElement('div');
+        colorRow.className = 'subtask-menu-colors';
+        colorRow.setAttribute('aria-label', 'Cor da tarefa');
+        [...TASK_COLORS, null].forEach(color => {
+            const swatch = document.createElement('button');
+            swatch.type = 'button';
+            swatch.className = 'task-color-swatch' + (color ? '' : ' none');
+            const isActive = color ? task.color === color : !TASK_COLORS.includes(task.color);
+            swatch.setAttribute('aria-pressed', String(isActive));
+            swatch.title = color ? 'Usar esta cor' : 'Sem cor';
+            swatch.setAttribute('aria-label', swatch.title);
+            if (color) swatch.style.setProperty('--swatch-color', `var(--block-${color})`);
+            swatch.addEventListener('click', () => {
+                close();
+                setTaskColor(task, color);
+            });
+            colorRow.appendChild(swatch);
+        });
+        menu.appendChild(colorRow);
+
+        addItem(task.locked ? LOCK_ICON_CLOSED : LOCK_ICON_OPEN, task.locked ? 'Destravar posição' : 'Travar posição', () => {
+            if (task.locked === true) delete task.locked; else task.locked = true;
+            afterTaskMenuChange(task);
+        }, { active: task.locked === true });
+        addItem(PENCIL_ICON, 'Editar texto', () => {
+            const card = document.querySelector(`.task-card[data-task-id="${task.id}"]`);
+            const textEl = card?.querySelector('.task-text');
+            if (textEl) startEditTask(task, textEl, card);
+        });
+        const subtaskCount = (task.subtasks || []).length;
+        addItem(MENU_ICONS.details, 'Abrir etapas e detalhes', () => openSidePanel(task), {
+            hint: subtaskCount ? `${(task.subtasks || []).filter(s => s.completed).length}/${subtaskCount}` : '',
+        });
+        addItem(MENU_ICONS.move, 'Mover tarefa para...', renderMove, { submenu: true, keepOpen: true });
+
+        addSeparator();
+        addItem(MENU_ICONS.trash, 'Excluir tarefa', async () => {
+            await deleteTask(task.id);
+            if (currentEditingTask === task && !getTaskById(task.id)) closeSidePanel();
+        }, { danger: true });
+    };
+
+    const renderMove = () => {
+        menu.replaceChildren();
+        addItem(MENU_ICONS.chevronLeft, 'Voltar', renderMain, { keepOpen: true });
+        const title = document.createElement('div');
+        title.className = 'folder-move-title';
+        title.textContent = 'Mover tarefa para';
+        menu.appendChild(title);
+
+        const location = findTaskLocation(task.id);
+        const multipleFolders = Array.isArray(state.folders) && state.folders.length > 1;
+        if (location.type !== 'inbox') {
+            addItem(MENU_ICONS.inbox, 'Inbox', () => moveTaskToLocation(task, { type: 'inbox', blockId: null }));
+        }
+        state.blocks.forEach(block => {
+            if (location.type === 'block' && location.blockId === block.id) return;
+            const folderName = multipleFolders && block.folderId ? getFolderById(block.folderId)?.name : '';
+            addItem(isMyDayBlock(block) ? MENU_ICONS.sun : MENU_ICONS.block, block.title || 'Bloco sem nome', () => {
+                moveTaskToLocation(task, { type: 'block', blockId: block.id });
+            }, { hint: folderName || '' });
+        });
+        positionMenuAtPoint(menu, x, y);
+        menu.querySelector('.folder-move-item')?.focus({ preventScroll: true });
+    };
+
+    renderMain();
+    document.body.appendChild(menu);
+    positionMenuAtPoint(menu, x, y);
+
+    const outsideHandler = event => { if (!menu.contains(event.target)) close(); };
+    const scrollHandler = event => { if (!menu.contains(event.target)) close(); };
+    const escapeHandler = event => {
+        if (event.key === 'Escape') { event.preventDefault(); close(); return; }
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            const items = [...menu.querySelectorAll('.folder-move-item')];
+            if (!items.length) return;
+            event.preventDefault();
+            const current = items.indexOf(document.activeElement);
+            const step = event.key === 'ArrowDown' ? 1 : -1;
+            items[(current + step + items.length) % items.length].focus();
+        }
+    };
+    window.setTimeout(() => {
+        document.addEventListener('pointerdown', outsideHandler, true);
+        document.addEventListener('keydown', escapeHandler, true);
+        window.addEventListener('resize', close);
+        window.addEventListener('scroll', scrollHandler, true);
+        window.addEventListener('blur', close);
+    }, 10);
+    menu.querySelector('.folder-move-item')?.focus({ preventScroll: true });
+}
+
+// Clique direito fora de um menu aberto fecha o menu de etapa (o de tarefa fecha no pointerdown).
+document.addEventListener('contextmenu', event => {
+    document.querySelectorAll('.subtask-menu').forEach(menu => {
+        if (!menu.contains(event.target)) menu.closePicker?.();
+    });
+}, true);
+
+// Menu ⋮ (ou clique direito) de cada etapa, no modelo do Microsoft To Do.
+function toggleSubtaskMenu(task, subtask, anchor, options = {}) {
     const openMenu = document.querySelector('.subtask-menu');
     const wasOpen = openMenu?.dataset.subtaskId === subtask.id;
     closeSubtaskMenu();
+    closeTaskContextMenu();
     closeTaskPickers();
-    if (wasOpen) return;
+    if (wasOpen && !options.forceOpen) return;
 
     const menu = document.createElement('div');
     menu.className = 'folder-move-menu subtask-menu';
@@ -4707,7 +5008,15 @@ function toggleSubtaskMenu(task, subtask, anchor) {
     });
     const calendarIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>';
     const subtaskDate = (subtask.days || []).find(day => RECURRENCE.parseLocalDate(day));
-    addItem(calendarIcon, subtaskDate ? 'Alterar data' : 'Adicionar data', () => {
+    addItem(MENU_ICONS.calendarToday, 'Concluir hoje', () => {
+        subtask.days = ['hoje', getDateForKey('hoje')];
+        refreshAfterSubtaskChange();
+    }, 'menu-separated');
+    addItem(MENU_ICONS.calendarTomorrow, 'Concluir amanhã', () => {
+        subtask.days = ['amanha', getDateForKey('amanha')];
+        refreshAfterSubtaskChange();
+    });
+    addItem(calendarIcon, subtaskDate ? 'Alterar data' : 'Escolher uma data', () => {
         toggleDayPicker(task, null, {
             anchor,
             target: subtask,
@@ -4755,12 +5064,17 @@ function toggleSubtaskMenu(task, subtask, anchor) {
     }, 'danger');
 
     document.body.appendChild(menu);
-    const anchorRect = anchor.getBoundingClientRect();
-    const menuRect = menu.getBoundingClientRect();
-    let top = anchorRect.bottom + 4;
-    if (top + menuRect.height > window.innerHeight - 8) top = Math.max(8, anchorRect.top - menuRect.height - 4);
-    menu.style.top = `${top}px`;
-    menu.style.left = `${Math.min(window.innerWidth - menuRect.width - 8, Math.max(8, anchorRect.right - menuRect.width))}px`;
+    if (anchor.isPointAnchor) {
+        const rect = anchor.getBoundingClientRect();
+        positionMenuAtPoint(menu, rect.left, rect.top);
+    } else {
+        const anchorRect = anchor.getBoundingClientRect();
+        const menuRect = menu.getBoundingClientRect();
+        let top = anchorRect.bottom + 4;
+        if (top + menuRect.height > window.innerHeight - 8) top = Math.max(8, anchorRect.top - menuRect.height - 4);
+        menu.style.top = `${top}px`;
+        menu.style.left = `${Math.min(window.innerWidth - menuRect.width - 8, Math.max(8, anchorRect.right - menuRect.width))}px`;
+    }
 
     const closeHandler = event => { if (!menu.contains(event.target) && !anchor.contains(event.target)) close(); };
     const escapeHandler = event => {
@@ -4862,6 +5176,13 @@ function renderSubtasks() {
         });
 
         item.append(dragHandle, checkbox, body, starBtn, menuBtn);
+        item.addEventListener('contextmenu', (e) => {
+            if (e.target.closest('input, textarea')) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const point = getContextMenuPoint(e, item);
+            toggleSubtaskMenu(task, subtask, createPointAnchor(point.x, point.y), { forceOpen: true });
+        });
         subtaskListEl.appendChild(item);
     });
 }
