@@ -2364,6 +2364,13 @@ function renderHiddenBlocksControl() {
     const hiddenBlocks = state.blocks.filter(block => isBlockHidden(block) && isBlockInActiveFolder(block));
     control.hidden = hiddenBlocks.length === 0;
     label.textContent = `Blocos ocultos (${hiddenBlocks.length})`;
+    // Ponto discreto no botão de filtros lembra que há blocos ocultos lá dentro.
+    const filterToggle = document.getElementById('filter-toggle');
+    if (filterToggle) {
+        filterToggle.classList.toggle('has-hidden-blocks', hiddenBlocks.length > 0);
+        filterToggle.dataset.hiddenBlocks = hiddenBlocks.length > 0 ? `${hiddenBlocks.length} bloco(s) oculto(s)` : '';
+        updateFilterToggle();
+    }
     menu.replaceChildren();
 
     if (hiddenBlocks.length === 0) {
@@ -3692,7 +3699,8 @@ function updateFilterToggle() {
     label.textContent = FILTER_LABELS[filter] || 'Todos';
     const filtering = filter !== 'all';
     toggle.classList.toggle('has-value', filtering);
-    toggle.title = filtering ? `Filtrando: ${label.textContent} — clique para trocar` : 'Filtrar tarefas';
+    const base = filtering ? `Filtrando: ${label.textContent} — clique para trocar` : 'Filtrar tarefas';
+    toggle.title = toggle.dataset.hiddenBlocks ? `${base} · ${toggle.dataset.hiddenBlocks}` : base;
 }
 
 function updateFolderToggle() {
@@ -3782,7 +3790,9 @@ let organizingFilters = false;
 let filterDragItem = null;
 function applyFilterOrders() {
     const list = document.getElementById('filter-list');
-    state.filterOrder.forEach(id => { const item = list.querySelector(`:scope > [data-order-id="${id}"]`); if (item) list.appendChild(item); });
+    const hiddenBlocksControl = document.getElementById('hidden-blocks-control');
+    const end = hiddenBlocksControl?.parentElement === list ? hiddenBlocksControl : null;
+    state.filterOrder.forEach(id => { const item = list.querySelector(`:scope > [data-order-id="${id}"]`); if (item) list.insertBefore(item, end); });
     const menu = document.getElementById('weekday-filter-menu');
     state.weekdayOrder.forEach(id => { const item = menu.querySelector(`[data-order-id="${id}"]`); if (item) menu.appendChild(item); });
 }

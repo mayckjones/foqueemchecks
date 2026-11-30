@@ -954,6 +954,65 @@ body {
     gap: 1px;
 }
 
+/* Blocos ocultos no fim da lista de filtros, abrindo dentro dela */
+.filter-list .hidden-blocks-control {
+    width: 100%;
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid var(--border-light);
+}
+
+.filter-list .hidden-blocks-toggle {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 11.5px;
+}
+
+.filter-list .hidden-blocks-toggle:hover,
+.filter-list .hidden-blocks-toggle[aria-expanded="true"] {
+    background: var(--bg-secondary);
+    color: var(--text);
+}
+
+.filter-list .hidden-blocks-menu {
+    position: static;
+    width: auto;
+    padding: 1px 0 2px 14px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.filter-list .hidden-blocks-menu-title {
+    padding: 4px 10px 4px;
+}
+
+.filter-list .hidden-block-restore {
+    padding: 7px 10px;
+    font-size: 11.5px;
+}
+
+.compact-toggle.has-hidden-blocks {
+    position: relative;
+}
+
+.compact-toggle.has-hidden-blocks::after {
+    content: '';
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--primary);
+}
+
 /* Pastas em lista */
 .compact-panel .folder-tabs {
     flex-direction: column;

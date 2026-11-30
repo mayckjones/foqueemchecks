@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <link rel="stylesheet" href="assets/css/organizer.css?v=20261130-compact-filters">
+    <link rel="stylesheet" href="assets/css/organizer.css?v=20261130-hidden-in-filters">
 </head>
 <body>
 
@@ -91,15 +91,14 @@
             </div>
         </div>
         <button class="filter-chip filter-orderable" data-filter="futuras" data-order-id="futuras"><span class="chip-dot" style="background:var(--text-tertiary)"></span>Futuras</button>
-            </div>
-        </div>
-
         <div class="hidden-blocks-control" id="hidden-blocks-control" hidden>
             <button class="filter-chip hidden-blocks-toggle" id="hidden-blocks-toggle" type="button" aria-expanded="false" aria-controls="hidden-blocks-menu">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg>
                 <span id="hidden-blocks-label">Blocos ocultos</span>
             </button>
             <div class="hidden-blocks-menu" id="hidden-blocks-menu" hidden></div>
+        </div>
+            </div>
         </div>
 
         <div class="search-container">
@@ -349,6 +348,6 @@
     <script src="assets/js/supabase-config.js"></script>
     <script src="assets/js/supabase-sync.js"></script>
     <script src="assets/js/recurrence.js?v=20260926-task-management"></script>
-    <script src="assets/js/organizer.js?v=20261130-compact-filters"></script>
+    <script src="assets/js/organizer.js?v=20261130-hidden-in-filters"></script>
 </body>
 </html>
