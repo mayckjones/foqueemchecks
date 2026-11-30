@@ -1025,10 +1025,48 @@ function taskMatchesCurrentView(task) {
     return true;
 }
 
-function getTaskDayDisplay(task) {
+const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+function formatShortDate(dateString) {
+    const date = RECURRENCE.parseLocalDate(dateString);
+    if (!date) return dateString || '';
+    const dd = String(date.getDate()).padStart(2, '0');
+    const mm = String(date.getMonth() + 1).padStart(2, '0');
+    const sameYear = date.getFullYear() === new Date().getFullYear();
+    return sameYear ? `${dd}/${mm}` : `${dd}/${mm}/${String(date.getFullYear()).slice(-2)}`;
+}
+
+function buildTaskDayChip(task) {
     const exactDate = getTaskExactDate(task);
-    if (!exactDate) return [];
-    return [getCategoryForDate(exactDate), exactDate].filter(Boolean);
+    if (!exactDate) return null;
+    const category = getCategoryForDate(exactDate);
+    const date = RECURRENCE.parseLocalDate(exactDate);
+    let label;
+    let bg = 'var(--bg-secondary)';
+    let color = 'var(--text-secondary)';
+    if (category === 'atrasadas') {
+        label = `Atrasada ${formatShortDate(exactDate)}`;
+        bg = 'rgba(231,76,60,0.14)';
+        color = 'var(--status-overdue)';
+    } else if (category === 'hoje' || category === 'amanha') {
+        label = DAY_CONFIG[category].label;
+        bg = DAY_CONFIG[category].bg;
+        color = DAY_CONFIG[category].color;
+    } else if (DAY_CONFIG[category] && date) {
+        label = `${WEEKDAY_SHORT[date.getDay()]} ${formatShortDate(exactDate)}`;
+        bg = DAY_CONFIG[category].bg;
+        color = DAY_CONFIG[category].color;
+    } else {
+        label = date ? `${WEEKDAY_SHORT[date.getDay()]} ${formatShortDate(exactDate)}` : formatShortDate(exactDate);
+    }
+    const chip = document.createElement('span');
+    chip.className = 'day-chip';
+    chip.style.background = bg;
+    chip.style.color = color;
+    chip.title = `Vence em ${formatDisplayDate(exactDate)} — clique para remover a data`;
+    chip.innerHTML = '<svg class="remove-chip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+    chip.prepend(document.createTextNode(label));
+    return chip;
 }
 
 function renderTaskCard(task, options = {}) {
@@ -1079,47 +1117,23 @@ function renderTaskCard(task, options = {}) {
     });
     content.appendChild(textEl);
 
-    // Day chips
-    const displayedDays = getTaskDayDisplay(task);
-    if (displayedDays.length > 0) {
+    // Data: uma única etiqueta compacta ("Hoje", "Amanhã", "Qua 02/12", "Atrasada 28/11"...)
+    const dayChip = buildTaskDayChip(task);
+    if (dayChip) {
         const chipsEl = document.createElement('div');
         chipsEl.className = 'task-chips';
-        displayedDays.forEach(dayKey => {
-            let cfg = DAY_CONFIG[dayKey];
-            if (dayKey === 'atrasadas') {
-                cfg = {
-                    label: 'Atrasada',
-                    bg: 'rgba(231,76,60,0.14)',
-                    color: 'var(--status-overdue)'
-                };
+        dayChip.addEventListener('click', (e) => {
+            e.stopPropagation();
+            task.days = [];
+            if (task.completed && task.recurrence && !task.recurrence.spawnedTaskId) {
+                delete task.recurrence.nextDate;
+                ensureRecurringTaskSchedule(task);
+                scheduleRecurrenceWakeUp();
             }
-            if (!cfg && dayKey.match(/^\d{4}-\d{2}-\d{2}$/)) {
-                const [y, m, d] = dayKey.split('-');
-                cfg = {
-                    label: `${d}/${m}/${y}`,
-                    bg: 'var(--bg-secondary)',
-                    color: 'var(--text)'
-                };
-            }
-            if (!cfg) return;
-            const chip = document.createElement('span');
-            chip.className = 'day-chip';
-            chip.style.background = cfg.bg;
-            chip.style.color = cfg.color;
-            chip.innerHTML = `${cfg.label}<svg class="remove-chip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
-            chip.addEventListener('click', (e) => {
-                e.stopPropagation();
-                task.days = [];
-                if (task.completed && task.recurrence && !task.recurrence.spawnedTaskId) {
-                    delete task.recurrence.nextDate;
-                    ensureRecurringTaskSchedule(task);
-                    scheduleRecurrenceWakeUp();
-                }
-                saveState();
-                refreshTaskCard(task);
-            });
-            chipsEl.appendChild(chip);
+            saveState();
+            refreshTaskCard(task);
         });
+        chipsEl.appendChild(dayChip);
         content.appendChild(chipsEl);
     }
 
@@ -1139,7 +1153,9 @@ function renderTaskCard(task, options = {}) {
             : recurrence.nextDate
                 ? `Próxima ocorrência em ${formatDisplayDate(recurrence.nextDate)}`
                 : 'Editar repetição';
-        recurrenceChip.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>${RECURRENCE.getLabel(recurrence)}`;
+        recurrenceChip.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg><span class="chip-label"></span>`;
+        recurrenceChip.lastChild.textContent = RECURRENCE.getLabel(recurrence);
+        recurrenceChip.title = `Repetir: ${RECURRENCE.getLabel(recurrence)} — ${recurrenceChip.title}`;
         recurrenceChip.addEventListener('click', (event) => {
             event.stopPropagation();
             toggleRepeatPicker(task, recurrenceChip);
@@ -1193,10 +1209,17 @@ function renderTaskCard(task, options = {}) {
     const subtasks = task.subtasks || [];
     if (subtasks.length > 0) {
         const completedCount = subtasks.filter(s => s.completed).length;
-        const badgeEl = document.createElement('div');
+        let chipsEl = content.querySelector('.task-chips');
+        if (!chipsEl) {
+            chipsEl = document.createElement('div');
+            chipsEl.className = 'task-chips';
+            content.appendChild(chipsEl);
+        }
+        const badgeEl = document.createElement('span');
         badgeEl.className = 'task-subtask-badge';
+        badgeEl.title = `${completedCount} de ${subtasks.length} etapas concluídas`;
         badgeEl.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg> ${completedCount}/${subtasks.length}`;
-        content.appendChild(badgeEl);
+        chipsEl.appendChild(badgeEl);
     }
 
     // Actions
@@ -3230,13 +3253,7 @@ function renderBlock(block, options = {}) {
     quickAddContainer.appendChild(quickAddInput);
     quickAddContainer.appendChild(quickAddBtn);
 
-    const focusBtnFull = document.createElement('button');
-    focusBtnFull.className = 'block-focus-btn';
-    focusBtnFull.innerHTML = `${FOCUS_ICON} Focar neste bloco`;
-    focusBtnFull.addEventListener('click', () => focusOnBlock(block));
-    
     footer.appendChild(quickAddContainer);
-    footer.appendChild(focusBtnFull);
 
     card.appendChild(header);
     card.appendChild(tasksArea);

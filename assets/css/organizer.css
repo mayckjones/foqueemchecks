@@ -2023,9 +2023,57 @@ textarea.task-text-input:focus-visible {
 
 .task-chips {
     display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 6px;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 3px;
+    margin-top: 3px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+/* Etiquetas compactas numa linha só; a repetição encolhe com "…" se faltar espaço. */
+.task-chips > * {
+    flex-shrink: 0;
+    height: 15px;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.task-chips > .day-chip,
+.task-chips > .recurrence-chip,
+.task-chips > .sequence-chip,
+.task-chips > .reminder-chip,
+.task-chips > .task-subtask-badge {
+    padding: 0 5px;
+    border-radius: 8px;
+    font-size: 9px;
+    margin-top: 0;
+    gap: 3px;
+}
+
+.task-chips > .note-chip {
+    padding: 0 4px;
+    border-radius: 8px;
+}
+
+.task-chips > .recurrence-chip,
+.task-chips > .reminder-chip {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.task-chips .chip-label,
+.task-chips > .reminder-chip > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.task-chips svg,
+.task-chips > .task-subtask-badge svg {
+    width: 9px;
+    height: 9px;
+    flex-shrink: 0;
 }
 
 .day-chip {
@@ -2043,7 +2091,6 @@ textarea.task-text-input:focus-visible {
 
 .day-chip:hover {
     filter: brightness(1.1);
-    transform: scale(1.05);
 }
 
 .day-chip .remove-chip {
