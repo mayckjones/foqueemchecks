@@ -28,6 +28,45 @@
         return `${storageKey(baseKey, userId)}:backups`;
     }
 
+    // Cópias protegidas: versões locais que foram trocadas pela da nuvem. Não giram a cada
+    // salvamento (como os backups comuns), para poderem ser recuperadas depois.
+    function storageProtectedKey(baseKey, userId = currentUser?.id) {
+        return `${storageKey(baseKey, userId)}:protected`;
+    }
+    const MAX_PROTECTED_BACKUPS = 10;
+
+    function readMetadata(baseKey) {
+        try {
+            const raw = localStorage.getItem(storageMetadataKey(baseKey));
+            return raw ? JSON.parse(raw) || {} : {};
+        } catch (error) {
+            return {};
+        }
+    }
+
+    function readProtectedBackups(baseKey) {
+        try {
+            const raw = localStorage.getItem(storageProtectedKey(baseKey));
+            return raw ? JSON.parse(raw) : [];
+        } catch (error) {
+            return [];
+        }
+    }
+
+    function saveProtectedBackup(baseKey, state, reason, savedAt = null) {
+        if (!state) return false;
+        try {
+            const serialized = JSON.stringify(state);
+            const list = readProtectedBackups(baseKey).filter(entry => JSON.stringify(entry.state) !== serialized);
+            list.unshift({ protectedAt: new Date().toISOString(), savedAt, reason, state: JSON.parse(serialized) });
+            localStorage.setItem(storageProtectedKey(baseKey), JSON.stringify(list.slice(0, MAX_PROTECTED_BACKUPS)));
+            return true;
+        } catch (error) {
+            console.warn(`Não foi possível guardar a cópia protegida de ${baseKey}:`, error);
+            return false;
+        }
+    }
+
     function migrateLegacyLocalState(user) {
         if (!user?.id) return;
         LOCAL_STATE_KEYS.forEach(baseKey => {
@@ -47,14 +86,18 @@
     function readLocalRecord(baseKey) {
         try {
             const raw = localStorage.getItem(storageKey(baseKey));
-            const metadataRaw = localStorage.getItem(storageMetadataKey(baseKey));
+            const metadata = readMetadata(baseKey);
             return {
                 state: raw ? JSON.parse(raw) : null,
-                savedAt: metadataRaw ? JSON.parse(metadataRaw).savedAt || null : null
+                savedAt: metadata.savedAt || null,
+                // Versão da nuvem sobre a qual esta cópia foi montada.
+                baseCloudUpdatedAt: metadata.baseCloudUpdatedAt || null,
+                // true = há alterações locais que ainda não chegaram à nuvem.
+                dirty: metadata.dirty === true
             };
         } catch (error) {
             console.warn(`NÃ£o foi possÃ­vel ler ${baseKey} localmente:`, error);
-            return { state: null, savedAt: null };
+            return { state: null, savedAt: null, baseCloudUpdatedAt: null, dirty: false };
         }
     }
 
@@ -96,9 +139,15 @@
                 localStorage.removeItem(backupsKey);
                 localStorage.setItem(key, serialized);
             }
+            const previousMetadata = readMetadata(baseKey);
             localStorage.setItem(metadataKey, JSON.stringify({
                 savedAt: options.savedAt || new Date().toISOString(),
-                source: options.source || 'local'
+                source: options.source || 'local',
+                baseCloudUpdatedAt: options.baseCloudUpdatedAt !== undefined
+                    ? options.baseCloudUpdatedAt
+                    : (knownRemoteUpdatedAt || previousMetadata.baseCloudUpdatedAt || null),
+                // Gravação comum = alteração local ainda não confirmada na nuvem.
+                dirty: options.dirty !== undefined ? options.dirty : true
             }));
             return true;
         } catch (error) {
@@ -111,6 +160,7 @@
         localStorage.removeItem(storageKey(baseKey));
         localStorage.removeItem(storageMetadataKey(baseKey));
         localStorage.removeItem(storageBackupsKey(baseKey));
+        localStorage.removeItem(storageProtectedKey(baseKey));
     }
 
     function cancelPendingSaves() {
@@ -254,18 +304,136 @@
         );
     }
 
+    let organizerSavesInFlight = 0;
+    let organizerConflictHandler = null;
+
+    // Depois de gravar na nuvem, a cópia local deixa de ter pendências (se não mudou no meio).
+    function markLocalSynced(baseKey, snapshotJson, updatedAt) {
+        try {
+            if (localStorage.getItem(storageKey(baseKey)) !== snapshotJson) return;
+            const metadata = readMetadata(baseKey);
+            localStorage.setItem(storageMetadataKey(baseKey), JSON.stringify({
+                ...metadata,
+                baseCloudUpdatedAt: updatedAt,
+                dirty: false
+            }));
+        } catch (error) {
+            console.warn('Não foi possível atualizar os metadados locais:', error);
+        }
+    }
+
     function scheduleOrganizerSave(state) {
         if (!client || !currentUser) return;
         const snapshot = clone(state);
+        const snapshotJson = JSON.stringify(state);
         const expectedUserId = currentUser.id;
         window.clearTimeout(organizerSaveTimer);
         organizerSaveTimer = window.setTimeout(async () => {
+            organizerSaveTimer = null;
+            organizerSavesInFlight += 1;
             try {
                 await enqueueCloudSave({ organizer_state: snapshot }, expectedUserId);
+                markLocalSynced('focusOrganizerState', snapshotJson, knownRemoteUpdatedAt);
             } catch (error) {
-                handleSaveError('organizador', error);
+                if (error?.code === 'FOCUS_SYNC_CONFLICT' && organizerConflictHandler) {
+                    // Outro dispositivo gravou antes: o organizador carrega a versão da nuvem
+                    // e guarda a cópia local como protegida, em vez de insistir no erro.
+                    console.warn('Conflito de sincronização:', error);
+                    try { await organizerConflictHandler(); } catch (handlerError) { handleSaveError('organizador', handlerError); }
+                } else {
+                    handleSaveError('organizador', error);
+                }
+            } finally {
+                organizerSavesInFlight -= 1;
             }
         }, 450);
+    }
+
+    function hasPendingOrganizerSave() {
+        return organizerSaveTimer !== null || organizerSavesInFlight > 0;
+    }
+
+    // Consulta leve: só a data da última gravação na nuvem.
+    async function peekRemoteUpdatedAt() {
+        const user = await getUser();
+        if (!user) return null;
+        const { data, error } = await client
+            .from('focus_user_states')
+            .select('updated_at')
+            .eq('user_id', user.id)
+            .maybeSingle();
+        if (error) throw error;
+        return data?.updated_at || null;
+    }
+
+    function sameTimestamp(a, b) {
+        if (!a || !b) return false;
+        const timeA = new Date(a).getTime();
+        const timeB = new Date(b).getTime();
+        return Number.isFinite(timeA) && timeA === timeB;
+    }
+
+    function organizerHasContent(state) {
+        return Boolean(state && (
+            (state.inbox || []).length > 0 ||
+            (state.blocks || []).some(block => (block.tasks || []).length > 0)
+        ));
+    }
+
+    /*
+     * Decide qual versão do organizador usar (organizador e Modo Foco usam a mesma regra):
+     * - A nuvem é a fonte da verdade.
+     * - A cópia local só vence se tiver alterações pendentes feitas SOBRE a versão atual da
+     *   nuvem (ninguém gravou depois) ou se a nuvem estiver vazia.
+     * - Uma cópia local com alterações pendentes montada sobre uma versão antiga (aba
+     *   esquecida aberta, outro computador) NÃO sobrescreve a nuvem: fica guardada como
+     *   cópia protegida, para ser recuperada.
+     * Lança erro se a nuvem não responder (quem chama usa a cópia local).
+     */
+    async function resolveOrganizerState() {
+        const local = readLocalRecord('focusOrganizerState');
+        const cloud = await loadColumnRecord('organizer_state');
+        const cloudState = cloud.state && Array.isArray(cloud.state.blocks) ? cloud.state : null;
+
+        if (!cloudState) {
+            return { state: local.state, source: 'local', pushLocal: Boolean(local.state), local, cloud };
+        }
+        if (local.state && local.dirty && sameTimestamp(local.baseCloudUpdatedAt, cloud.updatedAt)) {
+            return { state: local.state, source: 'local', pushLocal: true, local, cloud };
+        }
+        if (organizerHasContent(local.state) && !organizerHasContent(cloudState)) {
+            return { state: local.state, source: 'local', pushLocal: true, local, cloud, reason: 'cloud-empty' };
+        }
+
+        // Só guarda a cópia local se ela pode ter algo que a nuvem não tem: alterações pendentes,
+        // ou cópia antiga sem metadados (salva antes desta versão do app).
+        let protectedLocal = false;
+        const legacyLocal = local.state && !local.baseCloudUpdatedAt;
+        if (local.state && (local.dirty || legacyLocal)) {
+            protectedLocal = saveProtectedBackup(
+                'focusOrganizerState',
+                local.state,
+                local.dirty ? 'alteracoes-locais-nao-sincronizadas' : 'copia-local-antiga',
+                local.savedAt
+            );
+        }
+        writeLocalState('focusOrganizerState', cloudState, {
+            savedAt: cloud.updatedAt,
+            source: 'cloud',
+            // Diferente de 'before-cloud-restore' (usado pela versão antiga do app), para a
+            // recuperação distinguir uma atualização normal de uma cópia sobrescrita.
+            reason: 'cloud-refresh',
+            baseCloudUpdatedAt: cloud.updatedAt,
+            dirty: false
+        });
+        return {
+            state: cloudState,
+            source: 'cloud',
+            pushLocal: false,
+            local,
+            cloud,
+            discardedUnsyncedLocal: Boolean(local.dirty && protectedLocal)
+        };
     }
 
     function scheduleFocusSave() {
@@ -329,6 +497,7 @@
             focus_state: localFocusState ?? cloudState?.focus_state ?? null,
             local_backups: {
                 organizer: readLocalBackups('focusOrganizerState'),
+                organizer_protected: readProtectedBackups('focusOrganizerState'),
                 focus: readLocalBackups('focusAppState')
             },
             profile_photo: avatar
@@ -636,10 +805,18 @@
         loadOrganizerState: async () => (await loadColumnRecord('organizer_state')).state,
         loadFocusState: async () => (await loadColumnRecord('focus_state')).state,
         scheduleOrganizerSave,
+        hasPendingOrganizerSave,
+        peekRemoteUpdatedAt,
+        resolveOrganizerState,
+        getKnownRemoteUpdatedAt: () => knownRemoteUpdatedAt,
+        setOrganizerConflictHandler: handler => { organizerConflictHandler = typeof handler === 'function' ? handler : null; },
+        sameTimestamp,
         scheduleFocusSave,
         clearFocusState,
         readLocalRecord,
         readLocalBackups,
+        readProtectedBackups,
+        saveProtectedBackup,
         writeLocalState,
         removeLocalState,
         storageKey,

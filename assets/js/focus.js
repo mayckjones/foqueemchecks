@@ -160,12 +160,35 @@ function clearState() {
     updateBlockBadge();
 }
 
+// Lê o organizador pela mesma regra do organizador: a nuvem é a fonte da verdade, para o
+// Modo Foco nunca gravar por cima dela uma cópia local desatualizada.
+async function readOrganizerStateForUpdate() {
+    if (window.FocusCloud?.configured && window.FocusCloud.resolveOrganizerState) {
+        try {
+            return (await window.FocusCloud.resolveOrganizerState()).state;
+        } catch (error) {
+            console.warn('Nuvem indisponível; usando a cópia local do organizador:', error);
+        }
+    }
+    return window.FocusCloud?.readLocalRecord
+        ? window.FocusCloud.readLocalRecord('focusOrganizerState').state
+        : JSON.parse(localStorage.getItem('focusOrganizerState') || 'null');
+}
+
+// Uma atualização por vez: duas ações rápidas não leem a mesma versão e se sobrescrevem.
+let organizerSyncQueue = Promise.resolve();
 function syncTaskStateWithOrganizer(taskObj, targetBlockId, completeMainTask = true) {
+    const snapshot = taskObj && typeof taskObj === 'object' ? JSON.parse(JSON.stringify(taskObj)) : taskObj;
+    organizerSyncQueue = organizerSyncQueue
+        .then(() => applyTaskStateToOrganizer(snapshot, targetBlockId, completeMainTask))
+        .catch(error => console.error('Erro ao sincronizar com organizador', error));
+    return organizerSyncQueue;
+}
+
+async function applyTaskStateToOrganizer(taskObj, targetBlockId, completeMainTask = true) {
     if (!taskObj || !taskObj.id) return;
     try {
-        const orgState = window.FocusCloud?.readLocalRecord
-            ? window.FocusCloud.readLocalRecord('focusOrganizerState').state
-            : JSON.parse(localStorage.getItem('focusOrganizerState') || 'null');
+        const orgState = await readOrganizerStateForUpdate();
         if (!orgState) return;
         if (!orgState.blocks) return;
 

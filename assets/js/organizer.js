@@ -835,14 +835,27 @@ function saveState() {
     }
 }
 
+// Copia para o estado em memória os campos de uma versão carregada (nuvem ou local).
+function applyLoadedState(source) {
+    state.inbox = source.inbox || [];
+    state.blocks = source.blocks || [];
+    state.deletedItems = Array.isArray(source.deletedItems) ? source.deletedItems : [];
+    state.activeFilter = source.activeFilter || 'all';
+    state.searchQuery = source.searchQuery || '';
+    state.collapsedCompletedSections = source.collapsedCompletedSections || [];
+    state.hiddenBlockIds = source.hiddenBlockIds || [];
+    state.recurrenceSequence = source.recurrenceSequence || [];
+    state.folders = source.folders || [];
+    state.activeFolderId = source.activeFolderId || null;
+    normalizeFilterOrders(source);
+    return normalizeOrganizerTaskImportance();
+}
+
 async function loadState() {
     let localState = null;
-    let localSavedAt = null;
     try {
         if (window.FocusCloud?.readLocalRecord) {
-            const localRecord = window.FocusCloud.readLocalRecord(STORAGE_KEY);
-            localState = localRecord.state;
-            localSavedAt = localRecord.savedAt;
+            localState = window.FocusCloud.readLocalRecord(STORAGE_KEY).state;
         } else {
             const data = localStorage.getItem(STORAGE_KEY);
             if (data) localState = JSON.parse(data);
@@ -853,80 +866,31 @@ async function loadState() {
 
     if (window.FocusCloud?.configured) {
         try {
-            const cloudRecord = await window.FocusCloud.loadOrganizerRecord();
-            const cloudState = cloudRecord.state;
-            if (cloudState && Array.isArray(cloudState.blocks)) {
-                const localHasContent = Boolean(localState && (
-                    (localState.inbox || []).length > 0 ||
-                    (localState.blocks || []).some(block => (block.tasks || []).length > 0)
-                ));
-                const cloudHasContent = (cloudState.inbox || []).length > 0 ||
-                    (cloudState.blocks || []).some(block => (block.tasks || []).length > 0);
-                const localIsNewer = localSavedAt && cloudRecord.updatedAt &&
-                    new Date(localSavedAt).getTime() > new Date(cloudRecord.updatedAt).getTime();
-                if (localHasContent && (!cloudHasContent || localIsNewer)) {
-                    state.inbox = localState.inbox || [];
-                    state.blocks = localState.blocks || [];
-                    state.deletedItems = Array.isArray(localState.deletedItems) ? localState.deletedItems : [];
-                    state.activeFilter = localState.activeFilter || 'all';
-                    state.searchQuery = localState.searchQuery || '';
-                    state.collapsedCompletedSections = localState.collapsedCompletedSections || [];
-                    state.hiddenBlockIds = localState.hiddenBlockIds || [];
-                    state.recurrenceSequence = localState.recurrenceSequence || [];
-                    state.folders = localState.folders || [];
-                    state.activeFolderId = localState.activeFolderId || null;
-                    normalizeFilterOrders(localState);
-                    normalizeOrganizerTaskImportance();
-                    window.FocusCloud?.showStatus(
-                        !cloudHasContent
-                            ? 'A cÃ³pia local foi preservada; a nuvem estava vazia'
-                            : 'AlteraÃ§Ãµes locais mais recentes foram preservadas',
-                        'warning'
-                    );
-                    // Mantém a cópia local protegida e tenta sincronizá-la com a nuvem.
-                    // O salvamento usa controle otimista de conflito no Supabase.
-                    window.FocusCloud?.scheduleOrganizerSave(state);
-                    return true;
+            const result = await window.FocusCloud.resolveOrganizerState();
+            if (result.state) {
+                const normalized = applyLoadedState(result.state);
+                if (result.source === 'local') {
+                    if (result.reason === 'cloud-empty') {
+                        window.FocusCloud.showStatus('A cópia local foi preservada; a nuvem estava vazia', 'warning');
+                    }
+                    // Alterações feitas aqui sobre a versão atual da nuvem: envia.
+                    if (result.pushLocal) window.FocusCloud.scheduleOrganizerSave(state);
+                } else {
+                    if (result.discardedUnsyncedLocal) {
+                        window.FocusCloud.showStatus('Carreguei a versão mais recente da nuvem; o que estava pendente aqui ficou guardado para recuperação', 'warning');
+                    }
+                    if (normalized) window.FocusCloud.scheduleOrganizerSave(state);
                 }
-                state.inbox = cloudState.inbox || [];
-                state.blocks = cloudState.blocks || [];
-                state.deletedItems = Array.isArray(cloudState.deletedItems) ? cloudState.deletedItems : [];
-                state.activeFilter = cloudState.activeFilter || 'all';
-                state.searchQuery = cloudState.searchQuery || '';
-                state.collapsedCompletedSections = cloudState.collapsedCompletedSections || [];
-                state.hiddenBlockIds = cloudState.hiddenBlockIds || [];
-                state.recurrenceSequence = cloudState.recurrenceSequence || [];
-                state.folders = cloudState.folders || [];
-                state.activeFolderId = cloudState.activeFolderId || null;
-                normalizeFilterOrders(cloudState);
-                const normalized = normalizeOrganizerTaskImportance();
-                window.FocusCloud.writeLocalState(STORAGE_KEY, state, {
-                    savedAt: cloudRecord.updatedAt,
-                    source: 'cloud',
-                    reason: 'before-cloud-restore'
-                });
-                if (normalized) window.FocusCloud?.scheduleOrganizerSave(state);
                 return true;
             }
         } catch (e) {
             console.error('Failed to load cloud state:', e);
-            window.FocusCloud.showStatus('Usando a cÃ³pia local', 'warning');
+            window.FocusCloud.showStatus('Usando a cópia local', 'warning');
         }
     }
 
     if (localState) {
-        state.inbox = localState.inbox || [];
-        state.blocks = localState.blocks || [];
-        state.deletedItems = Array.isArray(localState.deletedItems) ? localState.deletedItems : [];
-        state.activeFilter = localState.activeFilter || 'all';
-        state.searchQuery = localState.searchQuery || '';
-        state.collapsedCompletedSections = localState.collapsedCompletedSections || [];
-        state.hiddenBlockIds = localState.hiddenBlockIds || [];
-        state.recurrenceSequence = localState.recurrenceSequence || [];
-        state.folders = localState.folders || [];
-        state.activeFolderId = localState.activeFolderId || null;
-        normalizeFilterOrders(localState);
-        normalizeOrganizerTaskImportance();
+        applyLoadedState(localState);
         return true;
     }
 
@@ -970,9 +934,18 @@ function updateThemeIcon() {
 // ===========================
 let modalResolve = null;
 
-function showModal(title, text) {
+function showModal(title, text, options = {}) {
     document.getElementById('modal-title').textContent = title;
-    document.getElementById('modal-text').textContent = text;
+    const textEl = document.getElementById('modal-text');
+    textEl.textContent = text;
+    textEl.style.whiteSpace = 'pre-line';
+    const confirmButton = document.getElementById('modal-confirm');
+    const cancelButton = document.getElementById('modal-cancel');
+    confirmButton.textContent = options.confirmLabel || 'Remover';
+    cancelButton.textContent = options.cancelLabel || 'Cancelar';
+    const danger = options.danger !== false;
+    confirmButton.classList.toggle('danger', danger);
+    confirmButton.classList.toggle('primary', !danger);
     document.getElementById('modal-overlay').classList.add('open');
     return new Promise(resolve => {
         modalResolve = resolve;
@@ -5471,6 +5444,249 @@ subtaskInputEl.addEventListener('keydown', (e) => {
 });
 
 // ===========================
+// SINCRONIZAÇÃO COM OUTROS DISPOSITIVOS
+// ===========================
+// Ajustes que todo estado carregado precisa (Meu Dia, pastas, normalizações, repetições do dia).
+function prepareLoadedState() {
+    const myDayEnsured = ensureMyDayBlock();
+    const foldersEnsured = ensureFolders();
+    const hiddenBlocksNormalized = normalizeHiddenBlockIds(state);
+    const normalizedTasks = normalizeOrganizerTasks();
+    const activatedRecurrences = materializeDueRecurrences();
+    return Boolean(myDayEnsured || foldersEnsured || hiddenBlocksNormalized || normalizedTasks || activatedRecurrences > 0);
+}
+
+function rerenderAll() {
+    renderFolderBar();
+    restoreCollapsedCompletedSections(state);
+    applyFilterOrders();
+    renderInitialView();
+    applyBlockVisibility();
+    renderHiddenBlocksControl();
+    renderDeletedItems();
+    refreshTaskVisibility();
+    scheduleReminders();
+    scheduleRecurrenceWakeUp();
+}
+
+function isUserTypingInApp() {
+    const active = document.activeElement;
+    return Boolean(active && active.matches('textarea, input:not(#search-input)') && !active.closest('.modal-overlay'));
+}
+
+let cloudReloadInFlight = null;
+
+// Carrega a versão da nuvem se outro dispositivo gravou depois. Com conflict: true (a nuvem
+// recusou uma gravação daqui), carrega mesmo assim: o que estava pendente aqui fica guardado
+// como cópia protegida e pode ser recuperado pelo aviso de recuperação.
+function reloadFromCloudIfChanged({ conflict = false } = {}) {
+    const cloud = window.FocusCloud;
+    if (!cloud?.configured || !cloud.resolveOrganizerState) return Promise.resolve(false);
+    if (cloudReloadInFlight) return cloudReloadInFlight;
+    cloudReloadInFlight = (async () => {
+        try {
+            if (!conflict) {
+                if (cloud.hasPendingOrganizerSave() || isUserTypingInApp()) return false;
+                const remote = await cloud.peekRemoteUpdatedAt();
+                if (!remote || cloud.sameTimestamp(remote, cloud.getKnownRemoteUpdatedAt())) return false;
+                if (cloud.hasPendingOrganizerSave() || isUserTypingInApp()) return false;
+            }
+            const result = await cloud.resolveOrganizerState();
+            if (!result.state) return false;
+
+            if (sidePanel.classList.contains('active')) {
+                sidePanel.classList.remove('active');
+                setSidePanelMode('comparison');
+                currentEditingTask = null;
+            }
+            closeTaskPickers();
+            closeTaskContextMenu();
+            closeSubtaskMenu();
+            closeCompactPanels();
+
+            applyLoadedState(result.state);
+            if (prepareLoadedState() || result.pushLocal) saveState();
+            rerenderAll();
+            if (result.source === 'cloud') {
+                cloud.showStatus(
+                    result.discardedUnsyncedLocal
+                        ? 'Outro dispositivo alterou seus dados: carreguei a versão mais recente. O que foi feito aqui ficou guardado para recuperação.'
+                        : 'Atualizado com as alterações de outro dispositivo',
+                    result.discardedUnsyncedLocal ? 'warning' : 'success'
+                );
+            }
+            offerLocalRecovery();
+            return true;
+        } catch (error) {
+            console.warn('Não foi possível atualizar a partir da nuvem:', error);
+            return false;
+        } finally {
+            cloudReloadInFlight = null;
+        }
+    })();
+    return cloudReloadInFlight;
+}
+
+// ---- Recuperação de dados guardados neste computador ----
+const RECOVERY_DISMISSED_KEY = 'focusRecoveryDismissed';
+
+function collectTaskIds(source) {
+    const ids = new Set();
+    (source?.inbox || []).forEach(task => task?.id && ids.add(task.id));
+    (source?.blocks || []).forEach(block => (block.tasks || []).forEach(task => task?.id && ids.add(task.id)));
+    return ids;
+}
+
+function collectSeriesIds(source) {
+    const ids = new Set();
+    const add = task => { const id = task?.recurrence?.seriesId; if (typeof id === 'string' && id) ids.add(id); };
+    (source?.inbox || []).forEach(add);
+    (source?.blocks || []).forEach(block => (block.tasks || []).forEach(add));
+    return ids;
+}
+
+// O que uma cópia guardada tem e o estado atual não tem.
+function analyzeRecoveryCandidate(snapshot) {
+    if (!snapshot || !Array.isArray(snapshot.blocks)) return null;
+    const currentFolderIds = new Set((state.folders || []).map(folder => folder.id));
+    const currentBlockIds = new Set(state.blocks.map(block => block.id));
+    const currentTaskIds = collectTaskIds(state);
+    const deletedIds = new Set((state.deletedItems || []).map(entry => entry?.item?.id).filter(Boolean));
+    const currentSeries = collectSeriesIds(state);
+    const currentSequence = new Set(state.recurrenceSequence || []);
+
+    const folders = (snapshot.folders || []).filter(folder => folder?.id && !currentFolderIds.has(folder.id));
+    const sequence = (snapshot.recurrenceSequence || []).filter(id => currentSeries.has(id) && !currentSequence.has(id));
+    const blocks = snapshot.blocks.filter(block => block?.id && !isMyDayBlock(block) && !currentBlockIds.has(block.id));
+    // Tarefas que sumiram (não estão em lugar nenhum, nem na lixeira). Ocorrências antigas de
+    // repetitivas que já têm ocorrência atual ficam de fora, para não duplicar.
+    const tasks = [];
+    const considerTask = (task, blockId) => {
+        if (!task?.id || currentTaskIds.has(task.id) || deletedIds.has(task.id)) return;
+        const seriesId = task.recurrence?.seriesId;
+        if (seriesId && currentSeries.has(seriesId)) return;
+        tasks.push({ task, blockId });
+    };
+    (snapshot.inbox || []).forEach(task => considerTask(task, null));
+    snapshot.blocks.forEach(block => (block.tasks || []).forEach(task => considerTask(task, block.id)));
+
+    const total = folders.length + sequence.length + blocks.length + tasks.length;
+    return total > 0 ? { snapshot, folders, sequence, blocks, tasks, total } : null;
+}
+
+function getRecoveryCandidates() {
+    const cloud = window.FocusCloud;
+    if (!cloud?.readProtectedBackups) return [];
+    const entries = [
+        ...cloud.readProtectedBackups(STORAGE_KEY).map(entry => ({
+            ...entry, date: entry.savedAt || entry.protectedAt, signature: `p|${entry.protectedAt}|${entry.savedAt}`,
+        })),
+        // Dos backups comuns, só os que a versão antiga do app gravou ao trocar a cópia local
+        // pela da nuvem (os demais são passos normais de edição, inclusive exclusões).
+        ...cloud.readLocalBackups(STORAGE_KEY)
+            .filter(entry => entry.reason === 'before-cloud-restore')
+            .map(entry => ({ ...entry, date: entry.savedAt, signature: `b|${entry.savedAt}` })),
+    ];
+    return entries
+        .map(entry => {
+            const analysis = analyzeRecoveryCandidate(entry.state);
+            return analysis ? { ...analysis, date: entry.date, signature: entry.signature } : null;
+        })
+        .filter(Boolean)
+        // A mais completa primeiro; empate: a mais recente.
+        .sort((a, b) => (b.total - a.total) || String(b.date).localeCompare(String(a.date)));
+}
+
+function readDismissedRecoveries() {
+    try {
+        const key = window.FocusCloud?.storageKey ? window.FocusCloud.storageKey(RECOVERY_DISMISSED_KEY) : RECOVERY_DISMISSED_KEY;
+        return { key, list: JSON.parse(localStorage.getItem(key) || '[]') };
+    } catch (error) {
+        return { key: RECOVERY_DISMISSED_KEY, list: [] };
+    }
+}
+
+function describeRecovery(candidate) {
+    const parts = [];
+    if (candidate.folders.length) parts.push(`pastas: ${candidate.folders.map(folder => folder.name).join(', ')}`);
+    if (candidate.sequence.length) parts.push(`ordem da sequência de ${candidate.sequence.length} repetitiva(s)`);
+    if (candidate.blocks.length) parts.push(`${candidate.blocks.length} bloco(s): ${candidate.blocks.map(block => block.title).join(', ')}`);
+    if (candidate.tasks.length) parts.push(`${candidate.tasks.length} tarefa(s) que não estão na versão atual`);
+    const date = new Date(candidate.date);
+    const when = Number.isNaN(date.getTime()) ? '' : ` (salva em ${date.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })})`;
+    return `Encontrei neste computador uma cópia${when} com dados que não estão na versão atual — ${parts.join('; ')}.\n\nRecuperar? Nada do que existe hoje é apagado: as pastas, a sequência, os blocos e as tarefas que faltam são acrescentados.`;
+}
+
+// Acrescenta ao estado atual o que só existe na cópia guardada (não apaga nem altera o resto).
+function mergeRecoveryCandidate(candidate) {
+    const snapshot = candidate.snapshot;
+    const cloneValue = value => JSON.parse(JSON.stringify(value));
+
+    candidate.folders.forEach(folder => state.folders.push(cloneValue(folder)));
+    const folderIds = new Set(state.folders.map(folder => folder.id));
+
+    // Blocos que existem nos dois voltam para a pasta em que estavam.
+    const snapshotBlocks = new Map(snapshot.blocks.map(block => [block.id, block]));
+    state.blocks.forEach(block => {
+        const old = snapshotBlocks.get(block.id);
+        if (old && !isMyDayBlock(block) && folderIds.has(old.folderId)) block.folderId = old.folderId;
+    });
+
+    // Blocos que sumiram (sem as tarefas; as que faltam entram logo abaixo).
+    candidate.blocks.forEach(block => state.blocks.push({ ...cloneValue(block), tasks: [] }));
+
+    candidate.tasks.forEach(({ task, blockId }) => {
+        const target = blockId ? state.blocks.find(block => block.id === blockId) : null;
+        (target ? target.tasks : state.inbox).push(cloneValue(task));
+    });
+
+    // Sequência: a ordem da cópia primeiro, depois as que só existem hoje.
+    const restoredOrder = (snapshot.recurrenceSequence || []).filter(id => candidate.sequence.includes(id) || (state.recurrenceSequence || []).includes(id));
+    state.recurrenceSequence = [...new Set([...restoredOrder, ...(state.recurrenceSequence || [])])];
+
+    if (snapshot.activeFolderId && folderIds.has(snapshot.activeFolderId)) state.activeFolderId = snapshot.activeFolderId;
+
+    // A pasta "Geral" criada automaticamente some se ficou vazia.
+    state.folders = state.folders.filter(folder => {
+        const autoCreated = folder.name === 'Geral' && !folder.goal && !(snapshot.folders || []).some(item => item.id === folder.id);
+        return !autoCreated || state.blocks.some(block => block.folderId === folder.id);
+    });
+
+    prepareLoadedState();
+    saveState();
+    rerenderAll();
+}
+
+let recoveryOfferOpen = false;
+async function offerLocalRecovery() {
+    if (recoveryOfferOpen) return;
+    const dismissed = readDismissedRecoveries();
+    const candidates = getRecoveryCandidates().filter(item => !dismissed.list.includes(item.signature));
+    const candidate = candidates[0];
+    if (!candidate) return;
+    // Uma pergunta só: a resposta vale para todas as cópias encontradas agora.
+    const rememberAll = () => {
+        dismissed.list.push(...candidates.map(item => item.signature));
+        try { localStorage.setItem(dismissed.key, JSON.stringify(dismissed.list.slice(-50))); } catch (error) { /* sem espaço: pergunta de novo depois */ }
+    };
+    recoveryOfferOpen = true;
+    try {
+        const confirmed = await showModal('Recuperar dados deste computador?', describeRecovery(candidate), {
+            confirmLabel: 'Recuperar',
+            cancelLabel: 'Agora não',
+            danger: false,
+        });
+        if (confirmed) {
+            mergeRecoveryCandidate(candidate);
+            showToast('Dados recuperados e sincronizados.');
+        }
+        rememberAll();
+    } finally {
+        recoveryOfferOpen = false;
+    }
+}
+
+// ===========================
 // INIT
 // ===========================
 async function init() {
@@ -5484,12 +5700,7 @@ async function init() {
         // Initialize with default blocks
         state.blocks = DEFAULT_BLOCKS;
     }
-    const myDayEnsured = ensureMyDayBlock();
-    const foldersEnsured = ensureFolders();
-    const hiddenBlocksNormalized = normalizeHiddenBlockIds(state);
-    const normalizedTasks = normalizeOrganizerTasks();
-    const activatedRecurrences = materializeDueRecurrences();
-    if (myDayEnsured || foldersEnsured || hiddenBlocksNormalized || normalizedTasks || activatedRecurrences > 0) saveState();
+    if (prepareLoadedState()) saveState();
     initFolderBar();
     scheduleReminders();
     normalizeFilterOrders(state);
@@ -5517,10 +5728,22 @@ async function init() {
     renderDeletedItems();
     scheduleRecurrenceWakeUp();
     scheduleDateRefresh();
+    // Ao voltar para a aba: primeiro busca o que outro dispositivo gravou, depois ativa as
+    // repetições do dia. Assim uma aba esquecida aberta não grava por cima da nuvem.
+    const onReturnToPage = async () => {
+        await reloadFromCloudIfChanged();
+        runRecurrenceActivation();
+    };
     document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) runRecurrenceActivation();
+        if (!document.hidden) onReturnToPage();
     });
-    window.addEventListener('focus', runRecurrenceActivation);
+    window.addEventListener('focus', onReturnToPage);
+    // Com a aba aberta e visível, confere a nuvem a cada minuto.
+    window.setInterval(() => {
+        if (!document.hidden) reloadFromCloudIfChanged();
+    }, 60 * 1000);
+    window.FocusCloud?.setOrganizerConflictHandler?.(() => reloadFromCloudIfChanged({ conflict: true }));
+    offerLocalRecovery();
 }
 
 init();
