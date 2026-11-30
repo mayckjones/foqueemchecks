@@ -245,7 +245,7 @@ body {
     background: var(--surface);
     color: var(--text-secondary);
     font-family: var(--font);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 500;
     cursor: pointer;
     transition: all var(--transition);
@@ -283,7 +283,7 @@ body {
     border-radius: 9px;
     background: var(--block-urgent);
     color: white;
-    font-size: 9px;
+    font-size: 9.5px;
     font-weight: 700;
 }
 
@@ -384,7 +384,7 @@ body {
     border: none;
     background: transparent;
     color: var(--text-secondary);
-    font: 600 11.5px var(--font);
+    font: 600 12px var(--font);
     cursor: pointer;
     border-radius: var(--radius-sm);
 }
@@ -412,7 +412,7 @@ body {
     border-radius: 9px;
     background: var(--bg-secondary);
     color: var(--text-tertiary);
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     text-align: center;
@@ -456,7 +456,7 @@ body {
     border-radius: var(--radius-sm);
     background: transparent;
     color: var(--text-tertiary);
-    font: 600 11px var(--font);
+    font: 600 11.5px var(--font);
     cursor: pointer;
     transition: color var(--motion-fast) ease, border-color var(--motion-fast) ease;
 }
@@ -472,7 +472,7 @@ body {
 }
 
 .folder-goal {
-    font-size: 11px;
+    font-size: 11.5px;
     line-height: 1.4;
     color: var(--text-secondary);
     overflow: hidden;
@@ -521,7 +521,7 @@ body {
 
 .folder-move-title {
     padding: 4px 8px 6px;
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 700;
     color: var(--text-tertiary);
     text-transform: uppercase;
@@ -538,7 +538,7 @@ body {
     border-radius: var(--radius-xs);
     background: transparent;
     color: var(--text);
-    font: 500 11.5px var(--font);
+    font: 500 12px var(--font);
     text-align: left;
     cursor: pointer;
 }
@@ -583,7 +583,7 @@ body {
     display: flex;
     flex-direction: column;
     gap: 5px;
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 600;
     color: var(--text-secondary);
 }
@@ -597,7 +597,7 @@ body {
     border-radius: var(--radius-sm);
     background: var(--bg);
     color: var(--text);
-    font: 400 11.5px/1.4 var(--font);
+    font: 400 12px/1.4 var(--font);
     resize: vertical;
 }
 
@@ -611,7 +611,7 @@ body {
 
 .folder-field-error {
     margin-top: -6px;
-    font-size: 11px;
+    font-size: 11.5px;
     color: var(--block-urgent);
 }
 
@@ -672,7 +672,7 @@ body {
 }
 
 .filter-label {
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 600;
     color: var(--text-tertiary);
     text-transform: uppercase;
@@ -691,7 +691,7 @@ body {
     background: var(--surface);
     color: var(--text-secondary);
     font-family: var(--font);
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 500;
     cursor: pointer;
     transition: all var(--transition);
@@ -811,7 +811,7 @@ body {
     border-radius: var(--radius-sm);
     background: transparent;
     color: var(--text-secondary);
-    font: 600 11px var(--font);
+    font: 600 11.5px var(--font);
     cursor: pointer;
     transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, color var(--motion-fast) ease;
 }
@@ -884,7 +884,7 @@ body {
 }
 
 .compact-panel-title {
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 700;
     color: var(--text-tertiary);
     text-transform: uppercase;
@@ -903,7 +903,7 @@ body {
     border-radius: var(--radius-xs);
     background: transparent;
     color: var(--text-secondary);
-    font-size: 11.5px;
+    font-size: 12px;
 }
 
 .filter-list > .filter-chip:hover,
@@ -971,7 +971,7 @@ body {
     border-radius: var(--radius-xs);
     background: transparent;
     color: var(--text-secondary);
-    font-size: 11.5px;
+    font-size: 12px;
 }
 
 .filter-list .hidden-blocks-toggle:hover,
@@ -995,7 +995,7 @@ body {
 
 .filter-list .hidden-block-restore {
     padding: 7px 10px;
-    font-size: 11.5px;
+    font-size: 12px;
 }
 
 .compact-toggle.has-hidden-blocks {
@@ -1039,7 +1039,7 @@ body {
     flex: 1;
     min-width: 0;
     padding: 7px 10px;
-    font-size: 11.5px;
+    font-size: 12px;
 }
 
 .compact-panel .folder-tab-name {
@@ -1093,7 +1093,7 @@ body {
     background: transparent;
     color: var(--text);
     font-family: var(--font);
-    font-size: 11.5px;
+    font-size: 12px;
     outline: none;
     width: 150px;
 }
@@ -1158,7 +1158,7 @@ body {
 .hidden-blocks-menu-title {
     padding: 4px 8px 8px;
     color: var(--text-tertiary);
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -1174,7 +1174,7 @@ body {
     border-radius: var(--radius-xs);
     color: var(--text);
     background: transparent;
-    font: 500 11px var(--font);
+    font: 500 11.5px var(--font);
     text-align: left;
     cursor: pointer;
 }
@@ -1353,7 +1353,7 @@ body {
 }
 
 .block-title {
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--text);
     border: none;
@@ -1374,7 +1374,7 @@ body {
 }
 
 .block-count {
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 600;
     color: var(--text-tertiary);
     background: var(--bg-secondary);
@@ -1451,7 +1451,7 @@ body {
     flex: 1;
     min-height: 60px;
     color: var(--text-tertiary);
-    font-size: 11px;
+    font-size: 11.5px;
     font-style: italic;
     border: 2px dashed var(--border-light);
     border-radius: var(--radius-sm);
@@ -1482,7 +1482,7 @@ body {
     background: var(--surface);
     color: var(--text-secondary);
     font-family: var(--font);
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 600;
     cursor: pointer;
     transition: all var(--transition);
@@ -1515,7 +1515,7 @@ body {
     font-family: var(--font);
     color: var(--text-tertiary);
     gap: 8px;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 500;
 }
 
@@ -1589,7 +1589,7 @@ body {
 }
 
 .inbox-title {
-    font-size: 14.5px;
+    font-size: 15px;
     font-weight: 700;
     color: var(--text);
     margin-bottom: 4px;
@@ -1605,7 +1605,7 @@ body {
 }
 
 .inbox-subtitle {
-    font-size: 11px;
+    font-size: 11.5px;
     color: var(--text-tertiary);
 }
 
@@ -1627,7 +1627,7 @@ body {
     background: var(--bg);
     color: var(--text);
     font-family: var(--font);
-    font-size: 11.5px;
+    font-size: 12px;
     line-height: 1.4;
     min-height: 38px;
     max-height: 112px;
@@ -1678,7 +1678,7 @@ body {
 
 .inbox-paste-hint {
     margin-top: 6px;
-    font-size: 10px;
+    font-size: 10.5px;
     color: var(--text-tertiary);
 }
 
@@ -1718,7 +1718,7 @@ body {
     flex: 1;
     gap: 8px;
     color: var(--text-tertiary);
-    font-size: 11.5px;
+    font-size: 12px;
     padding: 40px 20px;
     text-align: center;
 }
@@ -1759,7 +1759,7 @@ body {
     background: var(--bg-secondary);
     color: var(--text-secondary);
     font-family: var(--font);
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 600;
     text-align: left;
     cursor: pointer;
@@ -1777,7 +1777,7 @@ body {
     border-radius: var(--radius-sm);
     background: rgba(231,76,60,0.08);
     color: var(--block-urgent);
-    font: 600 10px var(--font);
+    font: 600 10.5px var(--font);
     cursor: pointer;
     transition: background-color var(--transition), color var(--transition), border-color var(--transition);
 }
@@ -1821,7 +1821,7 @@ body {
     border-radius: 999px;
     background: var(--surface);
     color: var(--text-tertiary);
-    font-size: 10px;
+    font-size: 10.5px;
     text-align: center;
 }
 
@@ -1990,7 +1990,7 @@ body {
 }
 
 .task-text {
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--text);
     word-break: break-word;
@@ -2000,7 +2000,7 @@ body {
 
 .task-text-input {
     width: 100%;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--text);
     font-family: var(--font);
@@ -2046,7 +2046,7 @@ textarea.task-text-input:focus-visible {
 .task-chips > .task-subtask-badge {
     padding: 0 5px;
     border-radius: 8px;
-    font-size: 9px;
+    font-size: 9.5px;
     margin-top: 0;
     gap: 3px;
 }
@@ -2082,7 +2082,7 @@ textarea.task-text-input:focus-visible {
     gap: 3px;
     padding: 2px 8px;
     border-radius: 10px;
-    font-size: 9px;
+    font-size: 9.5px;
     font-weight: 600;
     cursor: pointer;
     transition: all var(--transition);
@@ -2113,7 +2113,7 @@ textarea.task-text-input:focus-visible {
     border-radius: 10px;
     background: var(--primary-light);
     color: var(--primary);
-    font: 600 9px var(--font);
+    font: 600 9.5px var(--font);
 }
 
 .recurrence-chip svg {
@@ -2139,7 +2139,7 @@ textarea.task-text-input:focus-visible {
     border-radius: 999px;
     background: transparent;
     color: var(--text-tertiary);
-    font: 600 10px var(--font);
+    font: 600 10.5px var(--font);
     font-variant-numeric: tabular-nums;
     cursor: pointer;
     transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
@@ -2163,7 +2163,7 @@ textarea.task-text-input:focus-visible {
     border-radius: 10px;
     background: transparent;
     color: var(--primary);
-    font: 700 9px var(--font);
+    font: 700 9.5px var(--font);
     font-variant-numeric: tabular-nums;
     cursor: pointer;
 }
@@ -2498,7 +2498,7 @@ textarea:focus-visible {
     padding: 6px 10px;
     border-radius: var(--radius-xs);
     cursor: pointer;
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 500;
     color: var(--text);
     transition: all var(--transition);
@@ -2539,7 +2539,7 @@ textarea:focus-visible {
     padding: 5px 9px;
     background: transparent;
     color: var(--text-secondary);
-    font: 600 10px var(--font);
+    font: 600 10.5px var(--font);
     cursor: pointer;
 }
 
@@ -2567,7 +2567,7 @@ textarea:focus-visible {
 
 .repeat-picker-title {
     padding: 5px 8px 8px;
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 700;
     color: var(--text-secondary);
     text-transform: uppercase;
@@ -2585,7 +2585,7 @@ textarea:focus-visible {
     border-radius: var(--radius-xs);
     background: transparent;
     color: var(--text);
-    font: 500 11px var(--font);
+    font: 500 11.5px var(--font);
     text-align: left;
 }
 
@@ -2605,7 +2605,7 @@ textarea:focus-visible {
     border: 1px solid var(--border-light);
     border-radius: var(--radius-xs);
     background: var(--bg-secondary);
-    font-size: 10px;
+    font-size: 10.5px;
     color: var(--text-secondary);
 }
 
@@ -2621,7 +2621,7 @@ textarea:focus-visible {
     border-radius: var(--radius-xs);
     background: var(--surface);
     color: var(--text);
-    font: 500 11px var(--font);
+    font: 500 11.5px var(--font);
 }
 
 .repeat-interval-input {
@@ -2642,7 +2642,7 @@ textarea:focus-visible {
     border: 1px solid var(--border-light);
     border-radius: var(--radius-xs);
     background: var(--bg-secondary);
-    font-size: 11px;
+    font-size: 11.5px;
     color: var(--text);
 }
 
@@ -2671,7 +2671,7 @@ textarea:focus-visible {
     display: flex;
     align-items: center;
     gap: 7px;
-    font-size: 10px;
+    font-size: 10.5px;
     color: var(--text-secondary);
 }
 
@@ -2680,7 +2680,7 @@ textarea:focus-visible {
 }
 
 .repeat-sequence-hint {
-    font-size: 10px;
+    font-size: 10.5px;
     line-height: 1.4;
     color: var(--text-tertiary);
 }
@@ -2700,7 +2700,7 @@ textarea:focus-visible {
     border-radius: var(--radius-xs);
     background: transparent;
     color: var(--text-secondary);
-    font: 600 10px var(--font);
+    font: 600 10.5px var(--font);
 }
 
 .repeat-picker-action:disabled {
@@ -2763,13 +2763,13 @@ textarea:focus-visible {
 }
 
 .modal-title {
-    font-size: 14.5px;
+    font-size: 15px;
     font-weight: 700;
     margin-bottom: 8px;
 }
 
 .modal-text {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--text-secondary);
     margin-bottom: 20px;
     line-height: 1.5;
@@ -2785,7 +2785,7 @@ textarea:focus-visible {
     padding: 8px 16px;
     border-radius: var(--radius-sm);
     font-family: var(--font);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
     transition: all var(--transition);
@@ -2848,7 +2848,7 @@ textarea:focus-visible {
     border-radius: var(--radius-xs);
     background: rgba(231,76,60,0.08);
     color: var(--block-urgent);
-    font: 600 10px var(--font);
+    font: 600 10.5px var(--font);
     cursor: pointer;
 }
 
@@ -2892,14 +2892,14 @@ textarea:focus-visible {
 
 .trash-modal-title {
     color: var(--text);
-    font-size: 14.5px;
+    font-size: 15px;
     font-weight: 700;
 }
 
 .trash-modal-subtitle {
     margin-top: 3px;
     color: var(--text-secondary);
-    font-size: 11px;
+    font-size: 11.5px;
 }
 
 .trash-list {
@@ -2944,7 +2944,7 @@ textarea:focus-visible {
 .trash-item-title {
     overflow: hidden;
     color: var(--text);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -2954,7 +2954,7 @@ textarea:focus-visible {
     margin-top: 3px;
     overflow: hidden;
     color: var(--text-tertiary);
-    font-size: 10px;
+    font-size: 10.5px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -2969,7 +2969,7 @@ textarea:focus-visible {
     border-radius: var(--radius-xs);
     background: var(--primary-light);
     color: var(--primary);
-    font: 600 10px var(--font);
+    font: 600 10.5px var(--font);
 }
 
 .trash-restore-btn:hover {
@@ -3027,11 +3027,11 @@ textarea:focus-visible {
 
 .trash-empty strong {
     color: var(--text);
-    font-size: 11.5px;
+    font-size: 12px;
 }
 
 .trash-empty span {
-    font-size: 11px;
+    font-size: 11.5px;
 }
 
 /* ========== INBOX PDF IMPORT TOOLS ========== */
@@ -3053,7 +3053,7 @@ textarea:focus-visible {
     background: var(--surface);
     color: var(--primary);
     font-family: var(--font);
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 600;
     cursor: pointer;
     transition: all var(--transition);
@@ -3108,7 +3108,7 @@ textarea:focus-visible {
 }
 
 .pdf-drop-text {
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 700;
     text-align: center;
     background: var(--surface);
@@ -3168,13 +3168,13 @@ textarea:focus-visible {
 }
 
 .pdf-modal-title {
-    font-size: 14.5px;
+    font-size: 15px;
     font-weight: 700;
     color: var(--text);
 }
 
 .pdf-modal-subtitle {
-    font-size: 11px;
+    font-size: 11.5px;
     color: var(--text-tertiary);
 }
 
@@ -3191,7 +3191,7 @@ textarea:focus-visible {
     gap: 6px;
     padding: 5px 12px;
     border-radius: 20px;
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 600;
     background: var(--bg);
     color: var(--text-secondary);
@@ -3220,7 +3220,7 @@ textarea:focus-visible {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    font-size: 11.5px;
+    font-size: 12px;
 }
 
 .pdf-config-label {
@@ -3247,7 +3247,7 @@ textarea:focus-visible {
     background: var(--surface);
     color: var(--text);
     font-family: var(--font);
-    font-size: 11px;
+    font-size: 11.5px;
     outline: none;
     cursor: pointer;
 }
@@ -3257,7 +3257,7 @@ textarea:focus-visible {
     align-items: center;
     justify-content: space-between;
     margin-bottom: 8px;
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 600;
     color: var(--text-secondary);
 }
@@ -3269,7 +3269,7 @@ textarea:focus-visible {
     background: none;
     border: none;
     font-family: var(--font);
-    font-size: 11px;
+    font-size: 11.5px;
 }
 
 .pdf-preview-list {
@@ -3295,7 +3295,7 @@ textarea:focus-visible {
     border-radius: var(--radius-xs);
     background: var(--bg);
     border: 1px solid var(--border-light);
-    font-size: 11px;
+    font-size: 11.5px;
     transition: all var(--transition);
 }
 
@@ -3324,7 +3324,7 @@ textarea:focus-visible {
 .pdf-preview-day {
     padding: 2px 7px;
     border-radius: 10px;
-    font-size: 9px;
+    font-size: 9.5px;
     font-weight: 600;
     white-space: nowrap;
 }
@@ -3343,7 +3343,7 @@ textarea:focus-visible {
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--text);
     transform: translateY(30px);
@@ -3422,7 +3422,7 @@ textarea:focus-visible {
 }
 
 .side-panel-title {
-    font-size: 14.5px;
+    font-size: 15px;
     font-weight: 600;
     color: var(--text);
     line-height: 1.4;
@@ -3457,7 +3457,7 @@ textarea:focus-visible {
     padding: 5px 8px;
     background: transparent;
     color: var(--text-secondary);
-    font: 600 10px var(--font);
+    font: 600 10.5px var(--font);
     cursor: pointer;
     transition: background-color var(--motion-fast) ease,
                 color var(--motion-fast) ease,
@@ -3489,7 +3489,7 @@ textarea:focus-visible {
 
 .side-panel-heading {
     flex: 1;
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 700;
     color: var(--text-tertiary);
     text-transform: uppercase;
@@ -3567,7 +3567,7 @@ textarea:focus-visible {
     border-radius: var(--radius-xs);
     background: transparent;
     color: var(--text);
-    font: 600 12.5px/1.4 var(--font);
+    font: 600 13px/1.4 var(--font);
     resize: none;
     overflow: hidden;
 }
@@ -3661,7 +3661,7 @@ textarea:focus-visible {
 /* Texto das etapas um pouco menor que o título, como no Microsoft To Do. */
 .sp-task-card .subtask-text,
 .sp-task-card .subtask-input {
-    font-size: 11px;
+    font-size: 11.5px;
 }
 
 /* Etapa reage ao mouse como o card da tarefa. */
@@ -3699,7 +3699,7 @@ button.subtask-checkbox.completed {
 }
 
 .subtask-meta {
-    font-size: 9px;
+    font-size: 9.5px;
     color: var(--text-tertiary);
 }
 
@@ -3751,7 +3751,7 @@ button.subtask-checkbox.completed {
     border-bottom: 1px solid var(--border-light);
     background: transparent;
     color: var(--text-secondary);
-    font: 500 11px var(--font);
+    font: 500 11.5px var(--font);
     text-align: left;
     cursor: pointer;
     transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
@@ -3818,7 +3818,7 @@ button.subtask-checkbox.completed {
     border: none;
     background: transparent;
     color: var(--text);
-    font: 400 11px/1.5 var(--font);
+    font: 400 11.5px/1.5 var(--font);
     resize: none;
     overflow: hidden;
 }
@@ -3844,7 +3844,7 @@ button.subtask-checkbox.completed {
 }
 
 .sp-created {
-    font-size: 10px;
+    font-size: 10.5px;
     color: var(--text-tertiary);
 }
 
@@ -3903,12 +3903,12 @@ button.subtask-checkbox.completed {
 
 .reminder-picker .day-picker-item small {
     color: var(--text-tertiary);
-    font-size: 10px;
+    font-size: 10.5px;
 }
 
 .reminder-hint {
     padding: 6px 4px 2px;
-    font-size: 10px;
+    font-size: 10.5px;
     line-height: 1.4;
     color: var(--text-tertiary);
 }
@@ -3967,7 +3967,7 @@ button.subtask-checkbox.completed {
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--text-tertiary);
-    font: 500 10px var(--font);
+    font: 500 10.5px var(--font);
 }
 
 .menu-item-chevron {
@@ -4002,7 +4002,7 @@ button.subtask-checkbox.completed {
     border-radius: 10px;
     background: var(--bg-secondary);
     color: var(--text-secondary);
-    font: 600 9px var(--font);
+    font: 600 9.5px var(--font);
 }
 
 .reminder-chip.overdue {
@@ -4036,7 +4036,7 @@ button.subtask-checkbox.completed {
     border-radius: var(--radius-sm);
     background: var(--bg-secondary);
     color: var(--text);
-    font: 500 11.5px var(--font);
+    font: 500 12px var(--font);
     text-align: left;
 }
 
@@ -4054,7 +4054,7 @@ button.subtask-checkbox.completed {
 
 .task-option-row small {
     color: var(--text-secondary);
-    font-size: 10px;
+    font-size: 10.5px;
 }
 
 .side-panel-repeat-picker {
@@ -4069,7 +4069,7 @@ button.subtask-checkbox.completed {
 }
 
 .subtasks-title {
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--text-secondary);
     text-transform: uppercase;
@@ -4156,7 +4156,7 @@ button.subtask-checkbox.completed {
 
 .subtask-text {
     flex: 1;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--text);
     line-height: 1.4;
     word-break: break-word;
@@ -4208,7 +4208,7 @@ button.subtask-checkbox.completed {
     border: none;
     border-bottom: 1px solid var(--border);
     padding: 6px 0;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--text);
     font-family: var(--font);
     line-height: 1.4;
@@ -4231,7 +4231,7 @@ button.subtask-checkbox.completed {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 10px;
+    font-size: 10.5px;
     font-weight: 500;
     color: var(--text-secondary);
     margin-top: 6px;
