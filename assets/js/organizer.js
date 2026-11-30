@@ -3415,6 +3415,7 @@ function refreshTaskVisibility() {
     });
 
     document.getElementById('inbox-count').textContent = state.inbox.length;
+    updateInboxArrivalsCount();
     document.querySelectorAll('.completed-tasks-section').forEach(section => {
         const visibleCount = section.querySelectorAll('.task-card:not(.hidden-by-filter)').length;
         const count = section.querySelector('.completed-tasks-count');
@@ -3512,12 +3513,50 @@ function setInboxOpen(open) {
     btnToggleInbox.setAttribute('aria-label', label);
     btnToggleInbox.title = label;
     if (open) {
+        clearInboxArrivals();
         inboxInput.focus();
         autoResizeTextArea(inboxInput);
     } else {
         clearAllDragOver();
         btnToggleInbox.focus();
     }
+}
+
+// Tarefas que chegam ao Inbox fechado (etapa promovida, "Mover para Inbox"...) ganham
+// um contador no botão, como o da lixeira, até o Inbox ser aberto.
+function markInboxArrival(task) {
+    if (!inboxPanel.hidden) return;
+    task.inboxNew = true;
+}
+
+function updateInboxArrivalsCount() {
+    const badge = document.getElementById('inbox-new-count');
+    if (!badge) return;
+    const total = state.inbox.filter(task => task.inboxNew === true).length;
+    badge.textContent = total;
+    badge.hidden = total === 0;
+    const label = inboxPanel.hidden ? 'Abrir Inbox' : 'Fechar Inbox';
+    const suffix = total > 0 ? ` (${total} nova${total > 1 ? 's' : ''})` : '';
+    btnToggleInbox.title = label + suffix;
+    btnToggleInbox.setAttribute('aria-label', label + suffix);
+}
+
+function clearInboxArrivals() {
+    let changed = false;
+    getAllTasks().forEach(task => {
+        if (!('inboxNew' in task)) return;
+        if (task.inboxNew === true && state.inbox.includes(task)) {
+            const card = document.querySelector(`#inbox-tasks .task-card[data-task-id="${task.id}"]`);
+            if (card && !prefersReducedMotion()) {
+                card.classList.add('inbox-arrival');
+                card.addEventListener('animationend', () => card.classList.remove('inbox-arrival'), { once: true });
+            }
+        }
+        delete task.inboxNew;
+        changed = true;
+    });
+    if (changed) saveState();
+    updateInboxArrivalsCount();
 }
 
 btnToggleInbox.addEventListener('click', () => setInboxOpen(inboxPanel.hidden));
@@ -4302,6 +4341,7 @@ function toggleTaskMyDay(task) {
         sourceCollection.splice(index, 1);
         targetCollection.unshift(task);
         delete task.myDayOrigin;
+        if (targetCollection === state.inbox) markInboxArrival(task);
         saveState();
         refreshTaskContainersState();
         showToast(fellBack ? 'Removida de Meu Dia e enviada para o Inbox.' : 'Removida de Meu Dia.');
@@ -4658,6 +4698,7 @@ function promoteSubtask(task, subtaskId) {
     newTask.important = subtask.important === true;
     if (TASK_COLORS.includes(subtask.color)) newTask.color = subtask.color;
     if (Array.isArray(subtask.days)) newTask.days = [...subtask.days];
+    markInboxArrival(newTask);
     state.inbox.unshift(newTask);
     refreshAfterSubtaskChange();
     refreshTaskContainerState({ type: 'inbox', blockId: null }, { animateNew: true });
@@ -4751,6 +4792,7 @@ function moveTaskToLocation(task, target) {
     source.splice(index, 1);
     destination.unshift(task);
     delete task.myDayOrigin;
+    if (target.type === 'inbox') markInboxArrival(task); else delete task.inboxNew;
     saveState();
     refreshTaskContainersState();
     if (currentEditingTask === task) refreshSidePanel();

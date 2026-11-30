@@ -287,6 +287,34 @@ body {
     font-weight: 700;
 }
 
+/* Contador de tarefas novas no Inbox (mesmo formato do contador da lixeira) */
+.inbox-new-count {
+    background: var(--primary);
+    animation: inbox-count-pop 0.32s ease-out;
+}
+
+@keyframes inbox-count-pop {
+    0% { transform: scale(0.4); }
+    60% { transform: scale(1.18); }
+    100% { transform: scale(1); }
+}
+
+.task-card.inbox-arrival {
+    animation: inbox-arrival-glow 1.6s ease-out;
+}
+
+@keyframes inbox-arrival-glow {
+    0%, 35% { box-shadow: 0 0 0 2px var(--primary); background: var(--primary-light); }
+    100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .inbox-new-count,
+    .task-card.inbox-arrival {
+        animation: none;
+    }
+}
+
 .theme-toggle {
     width: 36px;
     height: 36px;

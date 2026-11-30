@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <link rel="stylesheet" href="assets/css/organizer.css?v=20261130-context-menu">
+    <link rel="stylesheet" href="assets/css/organizer.css?v=20261130-inbox-badge">
 </head>
 <body>
 
@@ -31,6 +31,7 @@
         <div class="header-actions">
             <button class="header-btn inbox-toggle" id="btn-toggle-inbox" type="button" title="Abrir Inbox" aria-label="Abrir Inbox" aria-controls="inbox-panel" aria-expanded="false">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg>
+                <span class="trash-count inbox-new-count" id="inbox-new-count" hidden>0</span>
             </button>
             <a href="index.html?mode=focus" class="header-btn" id="btn-back-focus" title="Voltar ao Modo Foco" aria-label="Voltar ao Modo Foco">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="13" r="9"></circle><circle cx="11" cy="13" r="5"></circle><circle cx="11" cy="13" r="1" fill="currentColor"></circle><path d="M11 13l5.5-5.5"></path><path d="M16 8V4.5L19 1.5v3.5h3.5L19.5 8z" fill="currentColor" stroke-width="1.5"></path></svg>
@@ -330,6 +331,6 @@
     <script src="assets/js/supabase-config.js"></script>
     <script src="assets/js/supabase-sync.js"></script>
     <script src="assets/js/recurrence.js?v=20260926-task-management"></script>
-    <script src="assets/js/organizer.js?v=20261130-context-menu"></script>
+    <script src="assets/js/organizer.js?v=20261130-inbox-badge"></script>
 </body>
 </html>
