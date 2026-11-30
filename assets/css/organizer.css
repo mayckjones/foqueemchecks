@@ -2362,6 +2362,25 @@ textarea:focus-visible {
     background: var(--bg-secondary);
 }
 
+/* Cor só aparece ao passar o mouse (a faixa à esquerda já mostra a cor escolhida). */
+.task-color-btn {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-fast) ease, background-color var(--motion-fast) ease;
+}
+
+.task-card:hover .task-color-btn,
+.task-card:focus-within .task-color-btn {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Cadeado, cor e estrela colados como os demais botões (anula o gap de 8px do card). */
+.task-card > .task-color-btn,
+.task-card > .task-important-btn {
+    margin-left: -8px;
+}
+
 .task-color-dot {
     width: 12px;
     height: 12px;
@@ -4229,6 +4248,7 @@ button.subtask-checkbox.completed {
 @media (hover: none) {
     .task-actions,
     .task-lock-btn,
+    .task-color-btn,
     .subtask-delete {
         opacity: 1;
         visibility: visible;
@@ -4530,6 +4550,7 @@ button.subtask-checkbox.completed {
 
     .task-actions,
     .task-lock-btn,
+    .task-color-btn,
     .subtask-delete {
         opacity: 1;
         visibility: visible;
