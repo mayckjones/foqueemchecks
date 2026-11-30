@@ -2322,8 +2322,8 @@ textarea:focus-visible {
 }
 
 .task-lock-btn svg {
-    width: 14px;
-    height: 14px;
+    width: 15px;
+    height: 15px;
 }
 
 /* ========== TASK COLOR ========== */
@@ -2386,11 +2386,12 @@ textarea:focus-visible {
     color: var(--text-tertiary);
 }
 
+/* Mesmas proporções de um ícone de 15px com traço 2/24 (≈1,25px). */
 .task-color-dot {
-    width: 13px;
-    height: 13px;
+    width: 12.5px;
+    height: 12.5px;
     border-radius: 50%;
-    border: 2px solid currentColor;
+    border: 1.25px solid currentColor;
     transition: border-color var(--motion-fast) ease, transform var(--motion-fast) ease;
 }
 
