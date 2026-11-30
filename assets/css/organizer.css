@@ -287,6 +287,11 @@ body {
     font-weight: 700;
 }
 
+/* Sem itens, sem sinalização (o display acima anularia o atributo hidden). */
+.trash-count[hidden] {
+    display: none;
+}
+
 /* Contador de tarefas novas no Inbox (mesmo formato do contador da lixeira) */
 .inbox-new-count {
     background: var(--primary);
@@ -1645,8 +1650,9 @@ body {
     outline-offset: -5px;
 }
 
+/* Seta normal sobre o texto (como no Microsoft To Do); o clique continua editando. */
 .task-text, .subtask-text {
-    cursor: text;
+    cursor: default;
 }
 
 .task-card.completed {
@@ -3306,6 +3312,14 @@ textarea:focus-visible {
     align-items: center;
     gap: 8px;
     padding: 6px 0 6px 6px;
+    border-radius: var(--radius-xs);
+    cursor: default;
+    user-select: none;
+}
+
+/* Etapa reage ao mouse como o card da tarefa. */
+.sp-task-card .subtask-item:hover {
+    background: var(--surface-hover);
 }
 
 .subtask-item.has-task-color::before {
@@ -3800,7 +3814,7 @@ button.subtask-checkbox.completed {
     line-height: 1.4;
     word-break: break-word;
     white-space: pre-wrap;
-    cursor: text;
+    cursor: default;
 }
 
 .subtask-item.completed .subtask-text {
