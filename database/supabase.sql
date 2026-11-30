@@ -13,7 +13,8 @@ create table if not exists public.focus_user_states (
 alter table public.focus_user_states enable row level security;
 
 -- Histórico automático: permite recuperar versões anteriores caso uma atualização
--- válida, porém incorreta, substitua o estado atual. Mantemos as 30 mais recentes.
+-- válida, porém incorreta, substitua o estado atual. Guarda no máximo uma versão a cada
+-- 10 minutos (sempre que a mudança parecer destrutiva) e mantém as 100 mais recentes.
 create table if not exists public.focus_user_state_history (
   id bigint generated always as identity primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -98,17 +99,57 @@ for delete
 to authenticated
 using ((select auth.uid()) = user_id);
 
+-- Medidas do organizador usadas para detectar mudanças destrutivas.
+create or replace function public.focus_organizer_size(state jsonb)
+returns int[]
+language sql
+immutable
+set search_path = ''
+as $$
+  select array[
+    coalesce(jsonb_array_length(case when jsonb_typeof(state->'folders') = 'array' then state->'folders' end), 0),
+    coalesce(jsonb_array_length(case when jsonb_typeof(state->'blocks') = 'array' then state->'blocks' end), 0),
+    coalesce(jsonb_array_length(case when jsonb_typeof(state->'recurrenceSequence') = 'array' then state->'recurrenceSequence' end), 0),
+    coalesce(jsonb_array_length(case when jsonb_typeof(state->'inbox') = 'array' then state->'inbox' end), 0)
+      + coalesce((
+        select sum(coalesce(jsonb_array_length(case when jsonb_typeof(block->'tasks') = 'array' then block->'tasks' end), 0))::int
+        from jsonb_array_elements(case when jsonb_typeof(state->'blocks') = 'array' then state->'blocks' else '[]'::jsonb end) as block
+      ), 0)
+  ];
+$$;
+
 create or replace function public.archive_focus_user_state()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  old_size int[];
+  new_size int[];
+  destructive boolean := false;
+  last_archive timestamptz;
 begin
   if tg_op = 'UPDATE'
      and old.organizer_state is not distinct from new.organizer_state
      and old.focus_state is not distinct from new.focus_state then
     return new;
+  end if;
+
+  if tg_op = 'UPDATE' then
+    old_size := public.focus_organizer_size(old.organizer_state);
+    new_size := public.focus_organizer_size(new.organizer_state);
+    -- Menos pastas, blocos, itens na sequência ou tarefas: sempre guarda a versão anterior.
+    destructive := new_size[1] < old_size[1] or new_size[2] < old_size[2]
+      or new_size[3] < old_size[3] or new_size[4] < old_size[4];
+
+    select max(archived_at) into last_archive
+    from public.focus_user_state_history
+    where user_id = old.user_id;
+
+    if not destructive and last_archive is not null and last_archive > now() - interval '10 minutes' then
+      return new;
+    end if;
   end if;
 
   insert into public.focus_user_state_history (
@@ -123,7 +164,7 @@ begin
     from public.focus_user_state_history
     where user_id = old.user_id
     order by archived_at desc, id desc
-    offset 30
+    offset 100
   );
 
   if tg_op = 'DELETE' then
@@ -134,6 +175,7 @@ end;
 $$;
 
 revoke all on function public.archive_focus_user_state() from public, anon, authenticated;
+revoke all on function public.focus_organizer_size(jsonb) from public, anon, authenticated;
 
 drop trigger if exists archive_focus_user_state_trigger on public.focus_user_states;
 create trigger archive_focus_user_state_trigger
