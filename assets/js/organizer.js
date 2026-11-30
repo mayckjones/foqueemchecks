@@ -1249,7 +1249,8 @@ function renderTaskCard(task, options = {}) {
     colorBtn.title = taskColor ? 'Mudar cor da tarefa' : 'Escolher cor da tarefa';
     colorBtn.setAttribute('aria-label', colorBtn.title);
     colorBtn.setAttribute('aria-haspopup', 'true');
-    colorBtn.innerHTML = '<span class="task-color-dot" aria-hidden="true"></span>';
+    // Desenhado como os outros ícones (SVG 24×24, traço 2) para ter o mesmo tamanho e espessura.
+    colorBtn.innerHTML = '<svg class="task-color-dot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle></svg>';
     colorBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         toggleTaskColorPicker(task, colorBtn);

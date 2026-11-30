@@ -2386,13 +2386,13 @@ textarea:focus-visible {
     color: var(--text-tertiary);
 }
 
-/* Mesmas proporções de um ícone de 15px com traço 2/24 (≈1,25px). */
+/* SVG de 15px com traço 2/24, idêntico aos outros ícones da tarefa. */
 .task-color-dot {
-    width: 12.5px;
-    height: 12.5px;
-    border-radius: 50%;
-    border: 1.25px solid currentColor;
-    transition: border-color var(--motion-fast) ease, transform var(--motion-fast) ease;
+    width: 15px;
+    height: 15px;
+    display: block;
+    flex-shrink: 0;
+    transition: transform var(--motion-fast) ease;
 }
 
 .task-color-btn:hover,
@@ -2401,9 +2401,8 @@ textarea:focus-visible {
 }
 
 .task-card.has-task-color .task-color-dot {
-    background: var(--task-color);
-    border-color: var(--task-color);
-    opacity: 1;
+    fill: var(--task-color);
+    stroke: var(--task-color);
 }
 
 .task-color-btn:active .task-color-dot {
