@@ -753,7 +753,7 @@ body {
     text-align: left;
 }
 
-.filter-bar.organizing-filters .filter-orderable,
+.filter-list.organizing-filters .filter-orderable,
 .weekday-filter-menu.organizing-filters .filter-orderable {
     cursor: grab;
 }
@@ -764,12 +764,12 @@ body {
     75% { transform: translateX(2px); }
 }
 
-.filter-bar.organizing-filters > .filter-orderable,
+.filter-list.organizing-filters > .filter-orderable,
 .weekday-filter-menu.organizing-filters .filter-orderable {
     animation: filter-ready-to-move .55s ease-in-out infinite;
 }
 
-.filter-bar.organizing-filters > .filter-orderable:nth-of-type(even),
+.filter-list.organizing-filters > .filter-orderable:nth-of-type(even),
 .weekday-filter-menu.organizing-filters .filter-orderable:nth-of-type(even) {
     animation-delay: .12s;
 }
@@ -788,6 +788,222 @@ body {
 .organize-filters-btn svg {
     width: 13px;
     height: 13px;
+}
+
+/* ---- Pastas e filtros minimizados (a lista abre ao clicar) ---- */
+.filter-bar {
+    padding-top: 7px;
+    padding-bottom: 7px;
+}
+
+.compact-dropdown {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.compact-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 220px;
+    padding: 5px 8px 5px 9px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    font: 600 11px var(--font);
+    cursor: pointer;
+    transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, color var(--motion-fast) ease;
+}
+
+.compact-toggle:hover,
+.compact-dropdown.open .compact-toggle {
+    background: var(--bg-secondary);
+    border-color: var(--border-light);
+    color: var(--text);
+}
+
+.compact-toggle.has-value {
+    background: var(--primary-light);
+    color: var(--primary);
+}
+
+.compact-toggle svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+
+.compact-toggle .compact-toggle-chevron {
+    width: 12px;
+    height: 12px;
+    opacity: 0.6;
+    transition: transform var(--motion-fast) ease;
+}
+
+.compact-dropdown.open .compact-toggle-chevron {
+    transform: rotate(180deg);
+}
+
+.compact-toggle-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.compact-panel,
+.folder-bar.compact-panel {
+    position: fixed;
+    z-index: 1300;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    width: max-content;
+    min-width: 200px;
+    max-width: min(300px, calc(100vw - 16px));
+    max-height: min(70vh, 460px);
+    overflow-y: auto;
+    padding: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-lg);
+}
+
+.compact-panel[hidden],
+.folder-bar.compact-panel[hidden] {
+    display: none !important;
+}
+
+.compact-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 4px 4px 8px;
+}
+
+.compact-panel-title {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+/* Filtros em lista */
+.filter-list > .filter-chip,
+.filter-list .weekday-filter-toggle,
+.filter-list .weekday-filter-menu .filter-chip {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 11.5px;
+}
+
+.filter-list > .filter-chip:hover,
+.filter-list .weekday-filter-toggle:hover,
+.filter-list .weekday-filter-menu .filter-chip:hover {
+    background: var(--bg-secondary);
+    color: var(--text);
+}
+
+.filter-list .filter-chip.active {
+    background: var(--primary-light);
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.filter-list .organize-filters-btn {
+    width: auto;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--text-tertiary);
+}
+
+.filter-list .organize-filters-btn:hover,
+.filter-list .organize-filters-btn.active {
+    background: var(--primary-light);
+    color: var(--primary);
+}
+
+.filter-list .weekday-filter {
+    width: 100%;
+}
+
+/* Dias da semana abrem dentro da própria lista */
+.filter-list .weekday-filter-menu {
+    position: static;
+    min-width: 0;
+    max-height: none;
+    padding: 1px 0 2px 14px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.filter-list .weekday-filter.open .weekday-filter-menu {
+    display: grid;
+    gap: 1px;
+}
+
+/* Pastas em lista */
+.compact-panel .folder-tabs {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1px;
+    overflow: visible;
+}
+
+.compact-panel .folder-tab {
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+}
+
+.compact-panel .folder-tab:hover {
+    background: var(--bg-secondary);
+}
+
+.compact-panel .folder-tab.active {
+    background: var(--primary-light);
+}
+
+.compact-panel .folder-tab-select {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 10px;
+    font-size: 11.5px;
+}
+
+.compact-panel .folder-tab-name {
+    flex: 1;
+    max-width: none;
+    text-align: left;
+}
+
+.compact-panel .folder-add-btn {
+    margin-top: 4px;
+    padding: 7px 10px;
+    border: 0;
+    border-top: 1px solid var(--border-light);
+    border-radius: 0;
+}
+
+.compact-panel .folder-add-btn span {
+    display: inline;
+}
+
+.compact-panel .folder-goal {
+    padding: 6px 10px 2px;
+    white-space: normal;
 }
 
 .search-container {

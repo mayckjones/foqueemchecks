@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <link rel="stylesheet" href="assets/css/organizer.css?v=20261130-fonts-90">
+    <link rel="stylesheet" href="assets/css/organizer.css?v=20261130-compact-filters">
 </head>
 <body>
 
@@ -47,16 +47,32 @@
         </div>
     </header>
 
-    <!-- FOLDER BAR -->
-    <nav class="folder-bar" id="folder-bar" aria-label="Pastas">
-        <div class="folder-tabs" id="folder-tabs" role="tablist"></div>
-        <div class="folder-goal" id="folder-goal" hidden></div>
-    </nav>
-
-    <!-- FILTER BAR -->
+    <!-- BARRA DE PASTAS E FILTROS (compacta: a lista abre ao clicar) -->
     <div class="filter-bar" id="filter-bar">
-        <span class="filter-label">Filtrar:</span>
-        <button class="filter-chip organize-filters-btn" id="btn-organize-filters" type="button" title="Organizar filtros" aria-label="Organizar filtros"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button>
+        <div class="compact-dropdown" id="folder-dropdown">
+            <button class="compact-toggle" id="folder-toggle" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="folder-bar" title="Trocar de pasta">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+                <span class="compact-toggle-label" id="folder-toggle-label">Pasta</span>
+                <svg class="compact-toggle-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            </button>
+            <nav class="folder-bar compact-panel" id="folder-bar" aria-label="Pastas" hidden>
+                <div class="compact-panel-head"><span class="compact-panel-title">Pastas</span></div>
+                <div class="folder-tabs" id="folder-tabs" role="tablist"></div>
+                <div class="folder-goal" id="folder-goal" hidden></div>
+            </nav>
+        </div>
+
+        <div class="compact-dropdown" id="filter-dropdown">
+            <button class="compact-toggle" id="filter-toggle" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="filter-list" title="Filtrar tarefas">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                <span class="compact-toggle-label" id="filter-toggle-label">Todos</span>
+                <svg class="compact-toggle-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            </button>
+            <div class="filter-list compact-panel" id="filter-list" hidden>
+        <div class="compact-panel-head">
+            <span class="compact-panel-title">Filtrar por</span>
+            <button class="filter-chip organize-filters-btn" id="btn-organize-filters" type="button" title="Organizar filtros" aria-label="Organizar filtros"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button>
+        </div>
         <button class="filter-chip filter-orderable active" data-filter="all" data-order-id="all">Todos</button>
         <button class="filter-chip filter-orderable" data-filter="important" data-order-id="important" title="Tarefas importantes"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.1 8.3 22 9.3 17 14.2 18.2 21.1 12 17.8 5.8 21.1 7 14.2 2 9.3 8.9 8.3 12 2"></polygon></svg>Importantes</button>
         <button class="filter-chip filter-orderable" data-filter="atrasadas" data-order-id="atrasadas"><span class="chip-dot" style="background:var(--status-overdue)"></span>Atrasadas</button>
@@ -75,6 +91,8 @@
             </div>
         </div>
         <button class="filter-chip filter-orderable" data-filter="futuras" data-order-id="futuras"><span class="chip-dot" style="background:var(--text-tertiary)"></span>Futuras</button>
+            </div>
+        </div>
 
         <div class="hidden-blocks-control" id="hidden-blocks-control" hidden>
             <button class="filter-chip hidden-blocks-toggle" id="hidden-blocks-toggle" type="button" aria-expanded="false" aria-controls="hidden-blocks-menu">
@@ -331,6 +349,6 @@
     <script src="assets/js/supabase-config.js"></script>
     <script src="assets/js/supabase-sync.js"></script>
     <script src="assets/js/recurrence.js?v=20260926-task-management"></script>
-    <script src="assets/js/organizer.js?v=20261130-fonts-90"></script>
+    <script src="assets/js/organizer.js?v=20261130-compact-filters"></script>
 </body>
 </html>

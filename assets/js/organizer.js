@@ -2545,6 +2545,9 @@ function renderFolderBar() {
     } else {
         goalEl.hidden = true;
     }
+    updateFolderToggle();
+    const folderDropdown = document.getElementById('folder-dropdown');
+    if (folderDropdown?.classList.contains('open')) positionCompactPanel(folderDropdown);
 }
 
 function initFolderBar() {
@@ -3434,6 +3437,7 @@ function updateWeekdayFilterLabel() {
     if (!toggle || !label) return;
     const labels = { segunda: 'Segunda', terca: 'Terça', quarta: 'Quarta', quinta: 'Quinta', sexta: 'Sexta', sabado: 'Sábado', domingo: 'Domingo' };
     label.textContent = labels[state.activeFilter] ? `Dias: ${labels[state.activeFilter]}` : 'Dias da semana';
+    updateFilterToggle();
 }
 
 // ===========================
@@ -3664,13 +3668,106 @@ document.getElementById('filter-bar').addEventListener('click', (e) => {
         return;
     }
     const chip = e.target.closest('.filter-chip');
-    if (!chip) return;
+    if (!chip || !chip.dataset.filter) return;
     state.activeFilter = chip.dataset.filter;
     saveState();
     refreshTaskVisibility();
     document.getElementById('weekday-filter').classList.remove('open');
     document.body.classList.remove('weekday-menu-open');
     document.getElementById('weekday-filter-toggle').setAttribute('aria-expanded', 'false');
+    if (!organizingFilters) setCompactPanelOpen(document.getElementById('filter-dropdown'), false);
+});
+
+// ---- Pastas e filtros minimizados: a lista abre ao clicar no botão ----
+const FILTER_LABELS = {
+    all: 'Todos', important: 'Importantes', atrasadas: 'Atrasadas', hoje: 'Hoje', amanha: 'Amanhã', futuras: 'Futuras',
+    segunda: 'Segunda', terca: 'Terça', quarta: 'Quarta', quinta: 'Quinta', sexta: 'Sexta', sabado: 'Sábado', domingo: 'Domingo',
+};
+
+function updateFilterToggle() {
+    const toggle = document.getElementById('filter-toggle');
+    const label = document.getElementById('filter-toggle-label');
+    if (!toggle || !label) return;
+    const filter = state.activeFilter || 'all';
+    label.textContent = FILTER_LABELS[filter] || 'Todos';
+    const filtering = filter !== 'all';
+    toggle.classList.toggle('has-value', filtering);
+    toggle.title = filtering ? `Filtrando: ${label.textContent} — clique para trocar` : 'Filtrar tarefas';
+}
+
+function updateFolderToggle() {
+    const label = document.getElementById('folder-toggle-label');
+    const toggle = document.getElementById('folder-toggle');
+    const folder = getActiveFolder();
+    if (!label || !toggle || !folder) return;
+    label.textContent = folder.name;
+    toggle.title = folder.goal ? `${folder.name} — Objetivo: ${folder.goal}` : 'Trocar de pasta';
+}
+
+function positionCompactPanel(dropdown) {
+    const toggle = dropdown.querySelector('.compact-toggle');
+    const panel = dropdown.querySelector('.compact-panel');
+    if (!toggle || !panel || panel.hidden) return;
+    const rect = toggle.getBoundingClientRect();
+    const panelWidth = panel.offsetWidth;
+    panel.style.top = `${rect.bottom + 6}px`;
+    panel.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - panelWidth - 8))}px`;
+}
+
+function setCompactPanelOpen(dropdown, open) {
+    if (!dropdown) return;
+    const toggle = dropdown.querySelector('.compact-toggle');
+    const panel = dropdown.querySelector('.compact-panel');
+    if (!toggle || !panel) return;
+    if (!open && panel.hidden) return;
+    panel.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    dropdown.classList.toggle('open', open);
+    if (open) {
+        positionCompactPanel(dropdown);
+        panel.querySelector('.filter-chip.active, .folder-tab.active .folder-tab-select, button')?.focus({ preventScroll: true });
+    } else if (dropdown.id === 'filter-dropdown') {
+        if (organizingFilters) enableFilterOrdering(false);
+        document.getElementById('weekday-filter')?.classList.remove('open');
+        document.body.classList.remove('weekday-menu-open');
+    }
+}
+
+function closeCompactPanels(except = null) {
+    document.querySelectorAll('.compact-dropdown').forEach(dropdown => {
+        if (dropdown !== except) setCompactPanelOpen(dropdown, false);
+    });
+}
+
+document.querySelectorAll('.compact-dropdown').forEach(dropdown => {
+    dropdown.querySelector('.compact-toggle')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const panel = dropdown.querySelector('.compact-panel');
+        closeCompactPanels(dropdown);
+        setCompactPanelOpen(dropdown, panel.hidden);
+    });
+});
+
+// Escolher uma pasta, editar ou criar fecha a lista.
+document.getElementById('folder-bar')?.addEventListener('click', (e) => {
+    if (e.target.closest('.folder-tab-select, .folder-tab-edit, .folder-add-btn')) {
+        setCompactPanelOpen(document.getElementById('folder-dropdown'), false);
+    }
+});
+
+document.addEventListener('click', (e) => {
+    if (e.target.closest('.compact-dropdown')) return;
+    closeCompactPanels();
+});
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const open = document.querySelector('.compact-dropdown.open');
+    if (!open) return;
+    setCompactPanelOpen(open, false);
+    open.querySelector('.compact-toggle')?.focus();
+});
+window.addEventListener('resize', () => {
+    document.querySelectorAll('.compact-dropdown.open').forEach(positionCompactPanel);
 });
 
 document.addEventListener('click', (e) => {
@@ -3684,14 +3781,14 @@ document.addEventListener('click', (e) => {
 let organizingFilters = false;
 let filterDragItem = null;
 function applyFilterOrders() {
-    const bar = document.getElementById('filter-bar'); const search = bar.querySelector('.search-container');
-    state.filterOrder.forEach(id => { const item = bar.querySelector(`[data-order-id="${id}"]`); if (item) bar.insertBefore(item, search); });
+    const list = document.getElementById('filter-list');
+    state.filterOrder.forEach(id => { const item = list.querySelector(`:scope > [data-order-id="${id}"]`); if (item) list.appendChild(item); });
     const menu = document.getElementById('weekday-filter-menu');
     state.weekdayOrder.forEach(id => { const item = menu.querySelector(`[data-order-id="${id}"]`); if (item) menu.appendChild(item); });
 }
 function saveFilterOrder(container, property) { state[property] = [...container.querySelectorAll(':scope > .filter-orderable')].map(item => item.dataset.orderId); saveState(); }
 function enableFilterOrdering(enabled) {
-    organizingFilters = enabled; const bar = document.getElementById('filter-bar'); const menu = document.getElementById('weekday-filter-menu');
+    organizingFilters = enabled; const bar = document.getElementById('filter-list'); const menu = document.getElementById('weekday-filter-menu');
     bar.classList.toggle('organizing-filters', enabled); menu.classList.toggle('organizing-filters', enabled);
     document.querySelectorAll('.filter-orderable').forEach(item => item.draggable = enabled);
     const button = document.getElementById('btn-organize-filters');
@@ -3703,10 +3800,10 @@ document.getElementById('btn-organize-filters').addEventListener('click', (e) =>
 document.addEventListener('dragstart', (e) => { if (!organizingFilters || !e.target.matches('.filter-orderable')) return; filterDragItem = e.target; e.target.classList.add('filter-dragging'); });
 document.addEventListener('dragend', () => { filterDragItem?.classList.remove('filter-dragging'); filterDragItem = null; });
 function bindOrderContainer(container, property) {
-    container.addEventListener('dragover', (e) => { if (!filterDragItem || filterDragItem.parentElement !== container) return; e.preventDefault(); const siblings=[...container.querySelectorAll(':scope > .filter-orderable:not(.filter-dragging)')]; const before=siblings.find(item => (container.id === 'weekday-filter-menu' ? e.clientY < item.getBoundingClientRect().top + item.offsetHeight/2 : e.clientX < item.getBoundingClientRect().left + item.offsetWidth/2)); container.insertBefore(filterDragItem, before || null); });
+    container.addEventListener('dragover', (e) => { if (!filterDragItem || filterDragItem.parentElement !== container) return; e.preventDefault(); const siblings=[...container.querySelectorAll(':scope > .filter-orderable:not(.filter-dragging)')]; const before=siblings.find(item => (container.id === 'weekday-filter-menu' || container.id === 'filter-list' ? e.clientY < item.getBoundingClientRect().top + item.offsetHeight/2 : e.clientX < item.getBoundingClientRect().left + item.offsetWidth/2)); container.insertBefore(filterDragItem, before || null); });
     container.addEventListener('drop', (e) => { if (!filterDragItem) return; e.preventDefault(); saveFilterOrder(container, property); });
 }
-bindOrderContainer(document.getElementById('filter-bar'), 'filterOrder');
+bindOrderContainer(document.getElementById('filter-list'), 'filterOrder');
 bindOrderContainer(document.getElementById('weekday-filter-menu'), 'weekdayOrder');
 
 // ===========================
