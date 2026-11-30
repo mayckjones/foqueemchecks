@@ -1129,6 +1129,17 @@ body {
     align-self: stretch;
 }
 
+/* Blocos em colunas: cada um logo abaixo do de cima (o JS define coluna e altura em linhas de 2px). */
+.blocks-panel.blocks-masonry {
+    grid-auto-rows: 2px;
+    grid-auto-flow: row dense;
+    row-gap: 0;
+}
+
+.blocks-panel.blocks-masonry > .add-block-card {
+    align-self: start;
+}
+
 .hidden-blocks-control {
     position: relative;
 }

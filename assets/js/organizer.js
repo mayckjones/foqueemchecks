@@ -3466,6 +3466,69 @@ function updateWeekdayFilterLabel() {
 }
 
 // ===========================
+// LAYOUT DOS BLOCOS EM COLUNAS (masonry)
+// ===========================
+// Cada bloco fica na coluna da sua posição (1º, 2º, 3º... e volta à 1ª) e logo abaixo do
+// bloco de cima; quando um bloco cresce, os de baixo descem junto. A grade usa linhas de
+// 2px e cada bloco ocupa quantas linhas precisar para a própria altura + o espaçamento.
+const MASONRY_ROW_UNIT = 2;
+let masonryFrame = null;
+let masonryResizeObserver = null;
+
+function getMasonryItems(panel) {
+    return [...panel.children].filter(element =>
+        (element.classList.contains('block-card') || element.classList.contains('add-block-card')) && !element.hidden);
+}
+
+function layoutBlocksMasonry() {
+    masonryFrame = null;
+    const panel = document.getElementById('blocks-panel');
+    if (!panel) return;
+    const items = getMasonryItems(panel);
+    const panelStyle = getComputedStyle(panel);
+    const columns = panelStyle.gridTemplateColumns.split(' ').filter(Boolean).length;
+    if (columns <= 1) {
+        panel.classList.remove('blocks-masonry');
+        items.forEach(element => { element.style.gridColumn = ''; element.style.gridRowEnd = ''; });
+        return;
+    }
+    panel.classList.add('blocks-masonry');
+    const gap = parseFloat(panelStyle.columnGap) || 0;
+    items.forEach((element, index) => {
+        element.style.gridColumn = String((index % columns) + 1);
+        const span = Math.max(1, Math.ceil((element.offsetHeight + gap) / MASONRY_ROW_UNIT));
+        element.style.gridRowEnd = `span ${span}`;
+    });
+}
+
+function scheduleBlocksMasonry() {
+    if (masonryFrame !== null) return;
+    masonryFrame = requestAnimationFrame(layoutBlocksMasonry);
+}
+
+function observeMasonryItems() {
+    const panel = document.getElementById('blocks-panel');
+    if (!panel || !masonryResizeObserver) return;
+    masonryResizeObserver.disconnect();
+    masonryResizeObserver.observe(panel);
+    getMasonryItems(panel).forEach(element => masonryResizeObserver.observe(element));
+}
+
+function initBlocksMasonry() {
+    const panel = document.getElementById('blocks-panel');
+    if (!panel || masonryResizeObserver) return;
+    masonryResizeObserver = new ResizeObserver(scheduleBlocksMasonry);
+    // Blocos criados, removidos, reordenados, minimizados ou trocados de pasta.
+    new MutationObserver(() => {
+        observeMasonryItems();
+        scheduleBlocksMasonry();
+    }).observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    window.addEventListener('resize', scheduleBlocksMasonry);
+    observeMasonryItems();
+    scheduleBlocksMasonry();
+}
+
+// ===========================
 // INITIAL RENDER
 // ===========================
 function renderInitialView() {
@@ -5450,6 +5513,7 @@ async function init() {
 
     initHiddenBlocksControl();
     renderInitialView();
+    initBlocksMasonry();
     renderDeletedItems();
     scheduleRecurrenceWakeUp();
     scheduleDateRefresh();
