@@ -2381,18 +2381,22 @@ textarea:focus-visible {
     margin-left: -8px;
 }
 
-.task-color-dot {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    border: 1.5px solid var(--text-tertiary);
-    opacity: 0.6;
-    transition: opacity var(--motion-fast) ease, transform var(--motion-fast) ease;
+/* Mesmo tom e traço dos outros ícones da tarefa (cinza terciário, 2px, opacidade total). */
+.task-color-btn {
+    color: var(--text-tertiary);
 }
 
-.task-color-btn:hover .task-color-dot,
-.task-color-btn:focus-visible .task-color-dot {
-    opacity: 1;
+.task-color-dot {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    transition: border-color var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+
+.task-color-btn:hover,
+.task-color-btn:focus-visible {
+    color: var(--text);
 }
 
 .task-card.has-task-color .task-color-dot {
